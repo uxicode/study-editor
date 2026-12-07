@@ -9,110 +9,158 @@ export const week_2_4: CurriculumStep = {
     mission:
       '`posts` 테이블을 만들고 `user_id INT NOT NULL` 컬럼을 추가한 뒤, `users(id)` 를 참조하는 외래키 제약 (`ON DELETE CASCADE`) 을 작성하세요.',
     theory: `
-      ## 왜 외래키가 필요한가?
+      ## 1. 풀고 싶은 문제: "이 글은 누가 썼지?"
 
-      \`posts.user_id\` 에 그냥 숫자만 적어두면, 존재하지 않는 사용자의 글(**고아 데이터**)이 쉽게 생깁니다.
-      **외래키(FOREIGN KEY)** 는 "이 컬럼의 값은 다른 테이블의 기본키에 실제로 존재해야 한다" 를 **DB 가 직접 보장**하게 만드는 제약입니다.
+      게시판에는 **사용자**와 **글**이 있습니다. 그래서 표(테이블)를 두 개 만듭니다.
+      그런데 글마다 "누가 썼는지" 도 알아야 합니다.
 
-      ## 1:N 관계란?
+      이때 글에 작성자의 이름과 이메일을 통째로 베껴 적지 않고, **작성자의 번호(id) 하나만** 적습니다.
 
-      "한 명의 사용자(1)가 여러 개의 글(N)을 쓴다" 처럼, 한쪽 행 하나가 다른 쪽 행 여러 개와 연결되는 관계입니다.
-      **FK 는 항상 'N' 쪽(자식) 테이블에 둡니다.**
+      **users 테이블 (사용자 목록)**
 
-      \`\`\`
-      users (부모, 1)            posts (자식, N)
-      ┌────┬───────────┐         ┌────┬─────────┬────────────┐
-      │ id │ name      │         │ id │ user_id │ title      │
-      ├────┼───────────┤         ├────┼─────────┼────────────┤
-      │ 1  │ 김철수    │ ◀──┬─── │ 1  │ 1       │ 첫 글      │
-      │ 2  │ 이영희    │ ◀──┤─── │ 2  │ 1       │ 두 번째 글 │
-      └────┴───────────┘    │     │ 3  │ 2       │ 안녕하세요 │
-                            └──── └────┴─────────┴────────────┘
-      \`\`\`
+      | id | name   |
+      |----|--------|
+      | 1  | 김철수 |
+      | 2  | 이영희 |
 
-      - 김철수(id=1) 는 글 2개, 이영희(id=2) 는 글 1개를 가집니다.
-      - 반대로 "글 하나의 작성자" 는 항상 한 명뿐입니다. (그래서 1:N)
-      - 부모 쪽(\`users\`) 에는 아무 변경도 필요 없습니다. 관계 정보는 자식의 \`user_id\` 하나에만 담깁니다.
+      **posts 테이블 (글 목록)**
 
-      ## 외래키 선언 문법
+      | id | user_id | title      |
+      |----|---------|------------|
+      | 1  | 1       | 첫 글      |
+      | 2  | 1       | 두 번째 글 |
+      | 3  | 2       | 안녕하세요 |
+
+      \`posts\` 의 \`user_id\` 는 **"이 글을 쓴 사람의 번호"** 입니다.
+
+      - "첫 글" 의 \`user_id\` 는 1 → \`users\` 에서 1번을 찾으면 김철수
+      - "안녕하세요" 의 \`user_id\` 는 2 → 2번은 이영희
+
+      헷갈리기 쉬운 점: \`posts\` 의 \`id\` 는 **글 번호**이고, \`user_id\` 는 **글쓴이 번호**입니다.
+
+      ## 2. 그냥 번호만 적으면 생기는 사고
+
+      \`user_id\` 는 겉보기에는 평범한 숫자 칸입니다. 아무 장치가 없으면 이런 일이 가능합니다.
+
+      - 사용자는 1번, 2번뿐인데 \`user_id = 999\` 인 글이 저장됨 → **999번이 누구인지 아무도 모름**
+      - 김철수를 삭제했는데 김철수의 글은 남음 → **주인 없는 글**이 생김
+
+      이런 사고를 DB 가 알아서 막게 하는 장치가 **외래키(FOREIGN KEY)** 입니다.
+      "외래" 는 "바깥의" 라는 뜻으로, **다른 테이블의 번호를 가져다 쓰는 칸**이라고 생각하면 됩니다.
+
+      ## 3. user_id 를 이미 만들었는데, FOREIGN KEY 줄은 왜 또 쓰나요?
 
       \`\`\`sql
+      user_id INT NOT NULL,                        -- (가) 칸을 만든다
+      FOREIGN KEY (user_id) REFERENCES users(id)   -- (나) 그 칸의 값을 users.id 와 대조한다
+      \`\`\`
+
+      - **(가)만 있으면** DB 는 "정수인가, 비어 있지 않은가" 만 봅니다. 사용자가 1번, 2번뿐이어도 \`user_id = 999\` 인 글이 저장됩니다.
+      - **(나)가 있으면** 글을 저장할 때마다 DB 가 \`users\` 의 \`id\` 에 그 번호가 있는지 찾아보고, 없으면 거부합니다. (\`ERROR 1452\`)
+      - **이름만으로는 연결되지 않습니다.** 칸 이름이 \`user_id\` 라고 해서 DB 가 \`users\` 의 번호라고 짐작하지 않습니다. 그걸 알려주는 줄이 (나)입니다.
+
+      ## 4. FOREIGN KEY 한 줄 끊어 읽기
+
+      \`\`\`sql
+      FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+      \`\`\`
+
+      | 코드 | 뜻 |
+      |------|----|
+      | \`FOREIGN KEY\` | 다른 테이블과 잇는 연결을 선언한다 |
+      | \`(user_id)\` | **내 쪽** 칸: \`posts.user_id\` |
+      | \`REFERENCES\` | 이 값은 다음에 적는 곳을 가리킨다 |
+      | \`users\` \`(id)\` | **상대** 테이블과 칸: \`users.id\` |
+      | \`ON DELETE\` | 그 사용자가 삭제되는 순간에 |
+      | \`CASCADE\` | 그 사람의 글도 같이 삭제한다 |
+
+      ## 5. 전체 코드 한 줄씩 읽기
+
+      \`\`\`sql
+      -- 먼저 사용자 테이블을 만듭니다 (가리킴을 당하는 쪽)
+      CREATE TABLE users (
+        id    INT          AUTO_INCREMENT PRIMARY KEY,  -- 사용자 번호 (자동으로 1, 2, 3 ...)
+        email VARCHAR(255) NOT NULL UNIQUE,             -- 이메일 (필수, 중복 불가)
+        name  VARCHAR(100) NOT NULL                     -- 이름 (필수)
+      );
+
+      -- 그다음 글 테이블을 만듭니다 (가리키는 쪽)
       CREATE TABLE posts (
-        id      INT          AUTO_INCREMENT PRIMARY KEY,
-        user_id INT          NOT NULL,
-        title   VARCHAR(255) NOT NULL,
-        content TEXT,
-        FOREIGN KEY (user_id) REFERENCES users(id)
-          ON DELETE CASCADE
-          ON UPDATE CASCADE
+        id      INT          AUTO_INCREMENT PRIMARY KEY, -- 글 번호
+        user_id INT          NOT NULL,                   -- 글쓴이 번호 (비워둘 수 없음)
+        title   VARCHAR(255) NOT NULL,                   -- 제목 (필수)
+        content TEXT,                                    -- 본문 (없어도 됨)
+
+        -- 위에서 만든 user_id 의 값은 users.id 에 있는 번호여야 합니다
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
       );
       \`\`\`
 
-      | 부분                          | 의미                                       |
-      |-------------------------------|--------------------------------------------|
-      | \`FOREIGN KEY (user_id)\`       | 자식 테이블에서 참조를 거는 컬럼           |
-      | \`REFERENCES users(id)\`        | 부모 테이블과 **기본키(또는 UNIQUE)** 컬럼 |
-      | \`ON DELETE ...\`               | 부모 행이 삭제될 때 자식을 어떻게 할지     |
-      | \`ON UPDATE ...\`               | 부모의 키 값이 바뀔 때 자식을 어떻게 할지  |
+      - \`user_id INT NOT NULL\` 은 **칸을 만드는 줄**이고, \`FOREIGN KEY ...\` 는 **그 칸의 값을 users.id 와 대조하게 하는 줄**입니다. 둘 다 있어야 합니다.
+      - \`users\` 를 **먼저** 만들어야 합니다. 아직 없는 테이블은 가리킬 수 없습니다.
+      - \`user_id\` 와 \`users.id\` 는 **같은 타입**(둘 다 \`INT\`)이어야 합니다.
 
-      이름을 직접 붙이고 싶다면 \`CONSTRAINT fk_posts_user FOREIGN KEY (user_id) REFERENCES users(id)\` 로 적습니다.
-      (에러 메시지에 이름이 나와서 디버깅이 쉬워집니다.)
+      ## 6. 실제로 어떻게 동작하나
 
-      ## FK 가 막아주는 것
+      \`users\` 에 1번 김철수, 2번 이영희가 있고, 글은 위 표처럼 3개라고 합시다.
+
+      **상황 A: 있는 사용자로 글쓰기 → 성공**
 
       \`\`\`sql
-      INSERT INTO users (email, name) VALUES ('a@a.com', '김철수');  -- id = 1
-
-      INSERT INTO posts (user_id, title) VALUES (1, '첫 글');        -- OK
-      INSERT INTO posts (user_id, title) VALUES (99, '유령 글');     -- ERROR 1452
-      -- Cannot add or update a child row: a foreign key constraint fails
+      INSERT INTO posts (user_id, title) VALUES (2, '새 글');
       \`\`\`
 
-      \`users\` 에 id=99 가 없으므로 INSERT 자체가 거부됩니다. 반대 방향도 막힙니다.
+      **상황 B: 없는 사용자로 글쓰기 → 거부**
+
+      \`\`\`sql
+      INSERT INTO posts (user_id, title) VALUES (999, '유령 글');
+      -- ERROR 1452: 999번 사용자가 없어서 저장할 수 없음
+      \`\`\`
+
+      **상황 C: 김철수(1번) 삭제 → 김철수의 글도 함께 삭제**
 
       \`\`\`sql
       DELETE FROM users WHERE id = 1;
-      -- ON DELETE 옵션이 없거나 RESTRICT 라면 ERROR 1451 (자식 글이 남아 있으므로 삭제 불가)
       \`\`\`
 
-      ## 참조 동작 (ON DELETE) 비교
+      삭제하는 명령은 \`users\` 에만 내렸지만, \`posts\` 에서 \`user_id = 1\` 이던 "첫 글", "두 번째 글" 도 자동으로 사라집니다.
+      이영희의 글은 그대로 남습니다.
 
-      \`users\` 에서 id=1 을 삭제했을 때, 그 사용자의 글 2개는 어떻게 될까요?
+      반대로 **글을 삭제해도 사용자는 삭제되지 않습니다.** 방향은 사용자 → 글 한쪽뿐입니다.
 
-      | 동작        | 결과                                              | 어울리는 경우                    |
-      |-------------|---------------------------------------------------|----------------------------------|
-      | CASCADE     | 글 2개도 **함께 삭제**                            | 부모 없이는 의미 없는 데이터 (주문 항목, 게시글 첨부) |
-      | SET NULL    | 글은 남고 \`user_id\` 가 **NULL** 로 변경           | 작성자가 사라져도 기록은 보존 (단, 컬럼이 NULL 허용이어야 함) |
-      | RESTRICT    | 글이 있으면 사용자 **삭제 자체를 거부**           | 실수로 지우면 안 되는 핵심 데이터 |
-      | NO ACTION   | MySQL(InnoDB) 에서는 RESTRICT 와 동일 (기본값)    | -                                |
+      ## 7. "1:N 관계" 라는 말
 
-      > \`SET NULL\` 을 쓰려면 \`user_id\` 에 \`NOT NULL\` 을 붙이면 안 됩니다. 이번 실습은 \`NOT NULL\` + \`CASCADE\` 조합입니다.
+      - 사용자 **1명**은 글을 **여러 개(N개)** 쓸 수 있습니다.
+      - 글 **1개**의 글쓴이는 **1명**입니다.
 
-      ## 관계 조회: JOIN 맛보기
+      이런 사이를 **1:N(일대다) 관계**라고 합니다. 외래키는 항상 **여러 개 쪽(N), 즉 posts** 에 둡니다.
+      사용자 칸에 글 번호 여러 개를 넣을 수는 없지만, 글마다 글쓴이 번호 하나를 적는 것은 쉽기 때문입니다.
+
+      문서에서는 \`users\` 를 **부모 테이블**, \`posts\` 를 **자식 테이블**이라고 부릅니다. 가리킴을 당하는 쪽이 부모입니다.
+
+      ## 8. 더 알아두기 (연습 스텝에서 사용)
+
+      \`ON DELETE\` 뒤에는 \`CASCADE\` 말고 다른 선택도 쓸 수 있습니다. 김철수를 삭제하려 할 때를 기준으로 비교합니다.
+
+      | 옵션 | 김철수의 글은? |
+      |------|----------------|
+      | \`CASCADE\` | 글도 함께 삭제 |
+      | \`SET NULL\` | 글은 남고 \`user_id\` 만 비워짐(NULL). 이때 \`user_id\` 에 \`NOT NULL\` 을 붙이면 안 됨 |
+      | \`RESTRICT\` | 글이 있으니 김철수 삭제를 거부 (\`ERROR 1451\`) |
+
+      아무것도 안 적으면 MySQL 에서는 \`RESTRICT\` 처럼 동작합니다.
+
+      외래키 규칙에 이름을 붙이고 싶으면 앞에 \`CONSTRAINT 이름\` 을 적습니다. 에러 메시지에 이 이름이 나와 원인을 찾기 쉽습니다.
 
       \`\`\`sql
-      SELECT u.name, p.title
-      FROM posts p
-      JOIN users u ON u.id = p.user_id;
+      CONSTRAINT fk_posts_user FOREIGN KEY (user_id) REFERENCES users(id)
       \`\`\`
-
-      FK 로 연결해 둔 덕분에 \`u.id = p.user_id\` 한 줄로 두 테이블을 이을 수 있습니다. (JOIN 은 Step 6 에서 자세히 다룹니다.)
-
-      ## 자주 하는 실수
-
-      - **타입 불일치**: \`users.id\` 가 \`INT\` 면 \`posts.user_id\` 도 \`INT\` 여야 합니다. (\`BIGINT\` vs \`INT\`, \`UNSIGNED\` 여부까지 같아야 함)
-      - **테이블 생성 순서**: 부모(\`users\`) 를 먼저 만들어야 자식(\`posts\`) 이 참조할 수 있습니다.
-      - **FK 를 부모 쪽에 둠**: "1" 쪽이 아니라 **"N" 쪽 테이블**에 FK 컬럼이 있어야 합니다.
-      - **FK 컬럼 NOT NULL 여부**: 모든 글에 작성자가 반드시 있어야 하면 \`NOT NULL\`, 선택적 관계면 NULL 허용.
-
-      ## 인덱스
-      MySQL(InnoDB) 은 FK 컬럼에 자동으로 인덱스를 만들어 주므로 JOIN 성능을 위해 별도 \`CREATE INDEX\` 가 필수는 아닙니다.
     `,
     objectives: [
-      '외래키가 막아주는 문제(고아 데이터) 이해하기',
-      'FOREIGN KEY / REFERENCES 구문으로 1:N 관계 표현하기',
-      'FK 는 "N" 쪽 테이블에 둔다는 원칙 익히기',
-      'ON DELETE CASCADE / SET NULL / RESTRICT 의 차이 구분하기'
+      'user_id 같은 번호 칸으로 두 테이블이 연결되는 원리 이해하기',
+      'FOREIGN KEY ... REFERENCES ... 를 우리말로 읽을 수 있기',
+      'ON DELETE CASCADE 가 무엇을 삭제하는지 설명할 수 있기',
+      '1:N 관계에서 외래키를 N 쪽 테이블에 두는 이유 이해하기'
     ],
     exercise: `
 1. \`posts\` 테이블을 새로 만드세요.
