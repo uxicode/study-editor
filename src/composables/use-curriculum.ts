@@ -1,6 +1,6 @@
 import { ref, computed } from 'vue'
 import type { CurriculumStep } from '@/types/curriculum'
-import { CURRICULUMS, type CurriculumType } from '@/data/curriculum-steps'
+import { CURRICULUMS, isOptionalStep, type CurriculumType } from '@/data/curriculum-steps'
 import { useAuthStore } from '@/stores/auth-store'
 import * as progressService from '@/services/progress.service'
 
@@ -19,6 +19,7 @@ const userProgress = ref<UserProgress>({
   completedSteps: [],
   currentStep: 'week-2-1',
   currentSteps: {
+    sql: 'week-2-4',
     backend: 'week-2-1',
     regex: 'week-5-1',
     algorithm: 'week-6-1',
@@ -40,6 +41,7 @@ function sanitizeProgress(input: Partial<UserProgress>): UserProgress {
   
   // 기본 currentSteps 맵
   const defaultCurrentSteps: Record<string, string> = {
+    sql: 'week-2-4',
     backend: 'week-2-1',
     regex: 'week-5-1',
     algorithm: 'week-6-1',
@@ -79,28 +81,30 @@ export function useCurriculum() {
   })
 
   const canGoNext = computed(() => {
-    return userProgress.value.completedSteps.includes(currentStepId.value)
+    // 선택 연습은 풀지 않아도 다음으로 넘어갈 수 있다
+    return isOptionalStep(currentStepId.value) || userProgress.value.completedSteps.includes(currentStepId.value)
   })
 
   const canGoPrevious = computed(() => {
     return currentStepIndex.value > 0
   })
 
-  const completedStepsInActiveCurriculum = computed(() => {
-    return activeCurriculum.value.steps.filter(step => userProgress.value.completedSteps.includes(step.id))
-  })
-
   const isAllStepsCompleted = computed(() => {
-    return completedStepsInActiveCurriculum.value.length === activeCurriculum.value.steps.length
+    return activeCurriculum.value.steps
+      .filter(step => !isOptionalStep(step.id))
+      .every(step => userProgress.value.completedSteps.includes(step.id))
   })
 
+  /** 필수 스텝이 하나라도 남아 있는 첫 주차. 선택 연습은 주차 완료 판단에서 빠진다 */
   const currentLevel = computed(() => {
-    const completedCount = completedStepsInActiveCurriculum.value.length
-    let sum = 0
+    const completed = userProgress.value.completedSteps
+    let offset = 0
     const keys = Object.keys(activeCurriculum.value.levelCounts).map(Number).sort((a, b) => a - b)
     for (const level of keys) {
-      sum += activeCurriculum.value.levelCounts[level]
-      if (completedCount < sum) return level
+      const count = activeCurriculum.value.levelCounts[level]
+      const stepsInLevel = activeCurriculum.value.steps.slice(offset, offset + count)
+      offset += count
+      if (stepsInLevel.some(step => !isOptionalStep(step.id) && !completed.includes(step.id))) return level
     }
     return keys[keys.length - 1] || 1
   })

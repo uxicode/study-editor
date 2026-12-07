@@ -84,7 +84,7 @@
         @click="handleNextStep"
         :title="canGoNext ? '다음 단계로 이동' : '먼저 현재 단계를 완료해주세요'"
       >
-        다음 단계 →
+        {{ isSkippableStep ? '건너뛰기 (선택) →' : '다음 단계 →' }}
         <span v-if="!canGoNext" class="tooltip-text">(검증 필요)</span>
       </button>
     </div>
@@ -121,7 +121,7 @@ import HintModal from '@/components/ui/HintModal.vue'
 import CongratulationsModal from '@/components/ui/CongratulationsModal.vue'
 import { useCurriculum } from '@/composables/use-curriculum'
 import { usePanelResize } from '@/composables/use-panel-resize'
-import { CURRICULUMS } from '@/data/curriculum-steps'
+import { CURRICULUMS, isOptionalStep } from '@/data/curriculum-steps'
 // import { useRuntime } from '@/composables/use-runtime'
 import { useMockRuntime as useRuntime } from '@/composables/use-mock-runtime'
 import { useValidator } from '@/composables/use-validator'
@@ -212,8 +212,17 @@ const canGoPrevious = computed(() => {
   return currentStepNumber.value > 1
 })
 
+/** 풀지 않은 선택 연습: 다음 버튼이 "건너뛰기" 가 된다 */
+const isSkippableStep = computed(() => {
+  return !!currentStep.value && isOptionalStep(currentStep.value.id) && !completedSteps.value.includes(currentStep.value.id)
+})
+
 const canGoNext = computed(() => {
   if (currentStep.value && completedSteps.value.includes(currentStep.value.id)) {
+    return true
+  }
+  // 선택 연습은 풀지 않고 건너뛸 수 있다
+  if (currentStep.value && isOptionalStep(currentStep.value.id)) {
     return true
   }
   if (!validationResult.value) {
@@ -830,8 +839,9 @@ async function handleNextLevel() {
     return
   }
 
-  // 다음 주차가 존재하는지 확인 (4주차가 최대)
-  if (nextLevel > 4) {
+  // 다음 주차가 존재하는지 확인 (커리큘럼마다 주차 수가 다르다)
+  const maxLevel = Math.max(...Object.keys(activeCurriculum.value?.levelCounts ?? { 1: 0 }).map(Number))
+  if (nextLevel > maxLevel) {
     alert('모든 주차를 완료했습니다! 🎉')
     return
   }

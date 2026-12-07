@@ -1,6 +1,7 @@
 import type { CurriculumStep } from '@/types/curriculum'
 import type { RuntimeFile, ExecutionResult, ValidationResult, ValidationError } from '@/types/runtime'
 import { CURRICULUM_STEPS } from '@/data/curriculum-steps'
+import { useCurriculum } from '@/composables/use-curriculum'
 import { runFunctionTests } from '@/utils/function-test-runner'
 import { SQL_STEP_SPECS } from '@/data/sql-checks'
 import { gradeSql } from '@/lib/sql-engine'
@@ -19,6 +20,7 @@ function isStaticCheckStillRequired(check: StaticCheck, spec: StepSqlSpec): bool
 }
 
 export function useValidator() {
+  const { activeCurriculum } = useCurriculum()
   async function validateStep(
     step: CurriculumStep,
     files: RuntimeFile[],
@@ -165,9 +167,13 @@ export function useValidator() {
   }
 
   function getNextStepId(currentStepId: string): string | undefined {
-    const idx = CURRICULUM_STEPS.findIndex((s) => s.id === currentStepId)
-    if (idx < 0 || idx >= CURRICULUM_STEPS.length - 1) return undefined
-    return CURRICULUM_STEPS[idx + 1].id
+    // 같은 스텝이 여러 커리큘럼(예: SQL 집중 루트)에 들어 있으므로, 지금 보고 있는 커리큘럼의 순서를 우선한다
+    const steps = activeCurriculum.value.steps.some((s) => s.id === currentStepId)
+      ? activeCurriculum.value.steps
+      : CURRICULUM_STEPS
+    const idx = steps.findIndex((s) => s.id === currentStepId)
+    if (idx < 0 || idx >= steps.length - 1) return undefined
+    return steps[idx + 1].id
   }
 
   return {

@@ -90,7 +90,7 @@ import { useAuthStore } from '@/stores/auth-store'
 import InfoModal from '@/components/ui/InfoModal.vue'
 import StepNavigation from '@/components/learning-environment/StepNavigation.vue'
 import { useCurriculum } from '@/composables/use-curriculum'
-import { CURRICULUMS } from '@/data/curriculum-steps'
+import { CURRICULUMS, isOptionalStep } from '@/data/curriculum-steps'
 
 const router = useRouter()
 const route = useRoute()
@@ -110,8 +110,10 @@ function handleCurriculumChange(curriculumId: any) {
 }
 
 function getCurriculumProgressText(curr: any): string {
-  const completed = curr.steps.filter((s: any) => userProgress.value.completedSteps.includes(s.id)).length
-  return `${completed}/${curr.steps.length}`
+  // 선택 연습은 진척도에서 뺀다
+  const required = curr.steps.filter((s: any) => !isOptionalStep(s.id))
+  const completed = required.filter((s: any) => userProgress.value.completedSteps.includes(s.id)).length
+  return `${completed}/${required.length}`
 }
 
 // 마우스 오버 시 전체 확장

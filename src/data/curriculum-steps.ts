@@ -85,6 +85,7 @@ import { week_4_7 } from './steps/week-4-7'
 import { week_4_7_p1 } from './steps/week-4-7-p1'
 import { week_4_7_p2 } from './steps/week-4-7-p2'
 import { week_4_7_p3 } from './steps/week-4-7-p3'
+import { week_4_8 } from './steps/week-4-8'
 import { week_4_final } from './steps/week-4-final'
 import { week_4_final_p1 } from './steps/week-4-final-p1'
 import { week_4_final_p2 } from './steps/week-4-final-p2'
@@ -190,7 +191,7 @@ import { week_12_7 } from './steps/week-12-7'
 import { week_12_8 } from './steps/week-12-8'
 import { week_12_final } from './steps/week-12-final'
 
-export type CurriculumType = 'backend' | 'regex' | 'algorithm' | 'nextjs' | 'interview'
+export type CurriculumType = 'sql' | 'backend' | 'regex' | 'algorithm' | 'nextjs' | 'interview'
 
 export interface Curriculum {
   id: CurriculumType
@@ -201,7 +202,63 @@ export interface Curriculum {
   levelCounts: Record<number, number>
 }
 
+/**
+ * 선택(optional) 연습 문제.
+ * 같은 문법을 반복하거나 SQL 과 거리가 먼 연습이라, 건너뛰어도 진척도 · 주차 완료에 영향이 없다.
+ * 완료하면 기록은 남지만 진척도 계산에서는 빠진다.
+ */
+export const OPTIONAL_STEP_IDS: ReadonlySet<string> = new Set([
+  // 1주차 · CREATE TABLE 기본 — 같은 문법 반복
+  'week-2-1-p1', 'week-2-1-p2', 'week-2-1-p3',
+  // 1주차 · 기본키와 자동증가 — ③ "취소된 주문 번호" 만 필수
+  'week-2-2-p1', 'week-2-2-p2',
+  // 1주차 · 제약조건 — CHECK · UNIQUE 연습만 필수
+  'week-2-3-p1',
+  // 2주차 · Prisma 초기 설정 — 외우는 내용
+  'week-3-1-p1', 'week-3-1-p2', 'week-3-1-p3',
+  // 2주차 · 모델 정의 — ① Post 모델만 필수
+  'week-3-2-p2', 'week-3-2-p3',
+  // 2주차 · CRUD — where · upsert 만 필수
+  'week-3-3-p1',
+  // 2주차 · 레이어드 아키텍처 — ③ 의존성 역전만 필수
+  'week-3-5-p1', 'week-3-5-p2',
+  // 2주차 · Fastify API — SQL 이 아니라 HTTP 내용
+  'week-3-final-p1', 'week-3-final-p2', 'week-3-final-p3',
+  // 3주차 종합 — ③ 보조 정렬 키만 SQL 과 관련
+  'week-4-final-p1', 'week-4-final-p2'
+])
+
+export function isOptionalStep(stepId: string): boolean {
+  return OPTIONAL_STEP_IDS.has(stepId)
+}
+
 export const CURRICULUMS: Curriculum[] = [
+  {
+    id: 'sql',
+    title: 'SQL 집중 루트',
+    icon: '🗄️',
+    description: '실무·면접에 나오는 것만: 설계 → Prisma↔SQL 로그 읽기 → 인덱스 → EXPLAIN → N+1 → 트랜잭션 → 격리 수준. 백엔드 코어 스텝을 다시 묶은 순서라 완료 기록이 공유됩니다.',
+    steps: [
+      // 1. 스키마 설계 (1:N · 정규화 · N:M · JOIN · 종합 설계)
+      week_2_4, week_2_4_p1, week_2_4_p2, week_2_4_p3,
+      week_2_5, week_2_5_p1, week_2_5_p2, week_2_5_p3,
+      week_2_6, week_2_6_p3,
+      week_2_final, week_2_final_p1, week_2_final_p2, week_2_final_p3,
+      // 2. Prisma ↔ SQL 대조 (쿼리 로그 읽기)
+      week_4_6, week_4_6_p1, week_4_6_p2, week_4_6_p3,
+      // 3. 인덱스
+      week_4_2, week_4_2_p1, week_4_2_p2, week_4_2_p3, week_4_4_p3,
+      // 4. EXPLAIN (로컬 MySQL 실습 권장)
+      week_4_5, week_4_5_p1, week_4_5_p2, week_4_5_p3,
+      // 5. N+1
+      week_4_3, week_4_3_p1, week_4_3_p2, week_4_3_p3,
+      // 6. 트랜잭션
+      week_4_1, week_4_1_p1, week_4_1_p2, week_4_1_p3,
+      // 7. 격리 수준
+      week_4_8
+    ],
+    levelCounts: { 1: 14, 2: 4, 3: 5, 4: 4, 5: 4, 6: 4, 7: 1 }
+  },
   {
     id: 'backend',
     title: '백엔드 코어',
@@ -230,9 +287,10 @@ export const CURRICULUMS: Curriculum[] = [
       week_4_5, week_4_5_p1, week_4_5_p2, week_4_5_p3,
       week_4_6, week_4_6_p1, week_4_6_p2, week_4_6_p3,
       week_4_7, week_4_7_p1, week_4_7_p2, week_4_7_p3,
-      week_4_final, week_4_final_p1, week_4_final_p2, week_4_final_p3
+      week_4_final, week_4_final_p1, week_4_final_p2, week_4_final_p3,
+      week_4_8
     ],
-    levelCounts: { 1: 28, 2: 24, 3: 32 }
+    levelCounts: { 1: 28, 2: 24, 3: 33 }
   },
   {
     id: 'regex',
@@ -293,13 +351,14 @@ export const CURRICULUMS: Curriculum[] = [
   }
 ]
 
-export const CURRICULUM_STEPS: CurriculumStep[] = [
-  ...CURRICULUMS[0].steps,
-  ...CURRICULUMS[1].steps,
-  ...CURRICULUMS[2].steps,
-  ...CURRICULUMS[3].steps,
-  ...CURRICULUMS[4].steps
-]
+/** 전체 스텝 (중복 제거). 'sql' 루트는 백엔드 코어 스텝을 재사용하므로 id 기준으로 한 번만 넣는다 */
+export const CURRICULUM_STEPS: CurriculumStep[] = Array.from(
+  new Map(
+    CURRICULUMS.filter((c) => c.id !== 'sql')
+      .flatMap((c) => c.steps)
+      .map((step) => [step.id, step] as const)
+  ).values()
+)
 
 /**
  * 주차별 스텝 개수 (하위 호환성용)
@@ -307,7 +366,7 @@ export const CURRICULUM_STEPS: CurriculumStep[] = [
 export const LEVEL_STEP_COUNTS = {
   1: 28,
   2: 24,
-  3: 32,
+  3: 33,
   5: 21,  // regex 18 + 데이터처리 3
   6: 16,
   7: 6,

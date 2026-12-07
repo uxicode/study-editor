@@ -9,6 +9,7 @@
         <h2 class="current-title" v-if="currentStep">
           Step {{ currentStepInWeekNumber }}. {{ cleanTitle(currentStep.title) }}
         </h2>
+        <span v-if="currentStep && isOptionalStep(currentStep.id)" class="optional-badge">선택</span>
         <span v-if="isCurrentStepCompleted" class="status-badge completed">완료됨</span>
         <span v-else class="status-badge active">진행 중</span>
       </div>
@@ -48,6 +49,13 @@
     <!-- Expanded Dropdown Panel -->
     <transition name="slide-fade">
       <div v-if="isOpen" class="roadmap-panel">
+        <div v-if="optionalCountInCurriculum > 0" class="roadmap-toolbar">
+          <label class="optional-toggle">
+            <input type="checkbox" v-model="showOptional" />
+            선택 연습 {{ optionalCountInCurriculum }}개 보기
+          </label>
+          <span class="optional-help">선택 연습은 건너뛰어도 되고, 진척도에 들어가지 않습니다.</span>
+        </div>
         <div class="roadmap-grid" :style="{ '--col-count': weeks.length }">
           <div
             v-for="(week, weekIdx) in weeks"
@@ -57,25 +65,29 @@
             <div class="week-header">
               <span class="week-title">{{ week.title }}</span>
               <span class="week-progress">
-                {{ getWeekCompletedCount(week.steps) }} / {{ week.steps.length }} 완료
+                {{ getWeekCompletedCount(week.steps) }} / {{ getRequiredSteps(week.steps).length }} 완료
               </span>
             </div>
 
             <div class="steps-list">
               <button
-                v-for="step in week.steps"
+                v-for="step in getVisibleSteps(week.steps)"
                 :key="step.id"
                 class="step-card"
                 :class="{
                   active: isStepActive(step.id),
                   completed: isStepCompleted(step.id),
-                  locked: isStepLocked(step.id)
+                  locked: isStepLocked(step.id),
+                  optional: isOptionalStep(step.id)
                 }"
                 @click="handleStepClick(step)"
               >
                 <div class="step-card-left">
                   <span class="step-num">Step {{ getStepIndexInWeek(step.id, week.steps) }}</span>
-                  <span class="step-name">{{ cleanTitle(step.title) }}</span>
+                  <span class="step-name">
+                    <span v-if="isOptionalStep(step.id)" class="optional-badge">선택</span>
+                    {{ cleanTitle(step.title) }}
+                  </span>
                 </div>
 
                 <div class="step-card-right">
@@ -124,12 +136,12 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { ref, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useCurriculum } from '@/composables/use-curriculum'
 import { useAuthStore } from '@/stores/auth-store'
 import type { CurriculumStep } from '@/types/curriculum'
-import { CURRICULUMS } from '@/data/curriculum-steps'
+import { CURRICULUMS, isOptionalStep } from '@/data/curriculum-steps'
 
 const router = useRouter()
 const authStore = useAuthStore()
@@ -143,12 +155,49 @@ const {
 
 const isOpen = ref(false)
 
+// 선택 연습 표시 여부 (기본: 접어 둠). 브라우저에만 기억한다
+const OPTIONAL_PREF_KEY = 'showOptionalSteps'
+function readOptionalPref(): boolean {
+  try {
+    return localStorage.getItem(OPTIONAL_PREF_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+const showOptional = ref(readOptionalPref())
+watch(showOptional, (value) => {
+  try {
+    localStorage.setItem(OPTIONAL_PREF_KEY, value ? '1' : '0')
+  } catch {
+    // ignore
+  }
+})
+
+function getRequiredSteps(steps: CurriculumStep[]): CurriculumStep[] {
+  return steps.filter((s) => !isOptionalStep(s.id))
+}
+
+/** 선택 연습을 접어 둔 상태여도, 지금 보고 있거나 이미 푼 선택 연습은 보여 준다 */
+function getVisibleSteps(steps: CurriculumStep[]): CurriculumStep[] {
+  if (showOptional.value) return steps
+  return steps.filter((s) => !isOptionalStep(s.id) || isStepActive(s.id) || isStepCompleted(s.id))
+}
+
+const optionalCountInCurriculum = computed(() => allSteps.value.filter((s) => isOptionalStep(s.id)).length)
+
 function toggleOpen() {
   isOpen.value = !isOpen.value
 }
 
 // 주차명 매핑 맵
 const weekTitlesMap: Record<string, string> = {
+  'sql-level-1': '1. 스키마 설계 (1:N · 정규화 · JOIN)',
+  'sql-level-2': '2. Prisma ↔ SQL 대조 (쿼리 로그 읽기)',
+  'sql-level-3': '3. 인덱스',
+  'sql-level-4': '4. EXPLAIN (실제 MySQL 로 실습)',
+  'sql-level-5': '5. N+1 문제',
+  'sql-level-6': '6. 트랜잭션',
+  'sql-level-7': '7. 격리 수준',
   'week-1': '1주차: MySQL DDL & 기본 쿼리',
   'week-2': '2주차: Prisma ORM & 아키텍처',
   'week-3': '3주차: 트랜잭션 & 성능 최적화',
@@ -183,7 +232,9 @@ const weeks = computed(() => {
     stepOffset += count
 
     let titleKey = ''
-    if (activeCurriculumId.value === 'backend') {
+    if (activeCurriculumId.value === 'sql') {
+      titleKey = `sql-level-${level}`
+    } else if (activeCurriculumId.value === 'backend') {
       titleKey = `week-${level}`
     } else if (activeCurriculumId.value === 'regex') {
       titleKey = 'week-5'
@@ -208,11 +259,11 @@ const weeks = computed(() => {
 })
 
 const completedCount = computed(() => {
-  // 현재 활성화된 커리큘럼 스텝 중 완료한 스텝 수
-  return allSteps.value.filter(s => userProgress.value.completedSteps.includes(s.id)).length
+  // 현재 활성화된 커리큘럼의 필수 스텝 중 완료한 스텝 수 (선택 연습 제외)
+  return getRequiredSteps(allSteps.value).filter(s => userProgress.value.completedSteps.includes(s.id)).length
 })
 
-const totalCount = computed(() => allSteps.value.length)
+const totalCount = computed(() => getRequiredSteps(allSteps.value).length)
 
 const progressPercentage = computed(() => {
   if (totalCount.value === 0) return 0
@@ -257,7 +308,7 @@ function getStepIndexInWeek(stepId: string, weekSteps?: CurriculumStep[]): strin
 }
 
 function getWeekCompletedCount(steps: CurriculumStep[]): number {
-  return steps.filter((s) => userProgress.value.completedSteps.includes(s.id)).length
+  return getRequiredSteps(steps).filter((s) => userProgress.value.completedSteps.includes(s.id)).length
 }
 
 function cleanTitle(title: string): string {
@@ -516,6 +567,57 @@ async function handleStepClick(step: CurriculumStep) {
       background: #4b5563;
     }
   }
+}
+
+.roadmap-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  margin-bottom: 16px;
+  font-size: 12px;
+}
+
+.optional-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  color: #374151;
+  cursor: pointer;
+
+  :global(.dark) & {
+    color: #e5e7eb;
+  }
+}
+
+.optional-help {
+  color: #6b7280;
+
+  :global(.dark) & {
+    color: #9ca3af;
+  }
+}
+
+.optional-badge {
+  display: inline-block;
+  margin-right: 4px;
+  padding: 1px 5px;
+  border-radius: 4px;
+  border: 1px dashed #9ca3af;
+  font-size: 10px;
+  font-weight: 600;
+  color: #6b7280;
+  vertical-align: middle;
+
+  :global(.dark) & {
+    border-color: #6b7280;
+    color: #9ca3af;
+  }
+}
+
+.step-card.optional:not(.active) {
+  opacity: 0.7;
 }
 
 .roadmap-grid {
