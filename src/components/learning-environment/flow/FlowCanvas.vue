@@ -163,7 +163,16 @@ const LABEL_MAX_WIDTH = CUBE.halfWidth * 1.55
 const LABEL_SIZE = 10.5
 const BADGE_SIZE = 9.5
 
-const viewBox = computed(() => computeViewBox(props.spec.nodes))
+/** 모든 단계의 연결선 · 패킷 경로 점 (단계가 바뀌어도 캔버스 크기가 흔들리지 않도록 전부 모은다) */
+const allRoutePoints = computed(() => {
+  const pairs = [
+    ...props.spec.edges.map((e) => [e.from, e.to] as const),
+    ...props.spec.stages.flatMap((s) => s.packets.map((p) => [p.from, p.to] as const))
+  ]
+  return pairs.flatMap(([from, to]) => routeBetween(from, to) ?? [])
+})
+
+const viewBox = computed(() => computeViewBox(props.spec.nodes, undefined, allRoutePoints.value))
 const ariaLabel = computed(() => `${props.spec.title}: ${props.stage.title}`)
 
 /** 쓰이는 톤만 그라데이션을 만든다 (실패 표시용 red 포함) */
@@ -266,6 +275,8 @@ const movingPackets = computed(() => {
   display: block;
   width: 100%;
   height: auto;
+  /* 세로로 긴 배치도 패널을 가득 채우지 않도록 높이를 제한 (비율은 유지하고 가운데 정렬) */
+  max-height: 420px;
   font-family: 'Pretendard', -apple-system, BlinkMacSystemFont, sans-serif;
 }
 

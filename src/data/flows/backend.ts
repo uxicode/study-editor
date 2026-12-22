@@ -94,7 +94,7 @@ const FOREIGN_KEY: FlowSpec = {
   nodes: [
     { id: 'app', label: '앱', icon: '🧑‍💻', x: 0, y: 1.3, tone: 'gray' },
     { id: 'users', label: 'users', icon: '👤', x: 2, y: 0, tone: 'blue' },
-    { id: 'posts', label: 'posts', icon: '📝', x: 4, y: 1.3, tone: 'orange' }
+    { id: 'posts', label: 'posts', icon: '📝', x: 2, y: 2.6, tone: 'orange' }
   ],
   edges: [
     { from: 'app', to: 'users' },
@@ -156,10 +156,10 @@ const FOREIGN_KEY: FlowSpec = {
 const TRANSACTION: FlowSpec = {
   title: '$transaction 커밋과 롤백',
   nodes: [
-    { id: 'service', label: 'service', icon: '🧠', x: 0, y: 2.6, tone: 'purple' },
-    { id: 'tx', label: '트랜잭션', icon: '🔒', x: 2, y: 1.3, tone: 'yellow' },
-    { id: 'users', label: 'users', icon: '👤', x: 4, y: 0, tone: 'blue' },
-    { id: 'posts', label: 'posts', icon: '📝', x: 4, y: 2.6, tone: 'orange' }
+    { id: 'service', label: 'service', icon: '🧠', x: 2, y: 0, tone: 'purple' },
+    { id: 'tx', label: '트랜잭션', icon: '🔒', x: 2, y: 2.6, tone: 'yellow' },
+    { id: 'users', label: 'users', icon: '👤', x: 0, y: 1.3, tone: 'blue' },
+    { id: 'posts', label: 'posts', icon: '📝', x: 4, y: 1.3, tone: 'orange' }
   ],
   edges: [
     { from: 'service', to: 'tx' },
@@ -241,7 +241,7 @@ const INDEX: FlowSpec = {
   nodes: [
     { id: 'query', label: '쿼리', icon: '🔎', x: 0, y: 1.3, tone: 'gray' },
     { id: 'index', label: '인덱스', icon: '🌳', x: 2, y: 0, tone: 'purple' },
-    { id: 'table', label: 'posts 100만 행', icon: '🗄️', x: 4, y: 1.3, tone: 'teal' }
+    { id: 'table', label: 'posts 100만 행', icon: '🗄️', x: 2, y: 2.6, tone: 'teal' }
   ],
   edges: [
     { from: 'query', to: 'index' },
@@ -446,7 +446,7 @@ const SQL_INJECTION: FlowSpec = {
   nodes: [
     { id: 'client', label: '요청', icon: '🧑‍💻', x: 0, y: 1.3, tone: 'gray' },
     { id: 'api', label: 'getTopWriters', icon: '🚪', x: 2, y: 0, tone: 'blue' },
-    { id: 'db', label: 'MySQL', icon: '🗄️', x: 4, y: 1.3, tone: 'teal' }
+    { id: 'db', label: 'MySQL', icon: '🗄️', x: 2, y: 2.6, tone: 'teal' }
   ],
   edges: [
     { from: 'client', to: 'api' },

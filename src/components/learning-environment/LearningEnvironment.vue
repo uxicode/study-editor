@@ -12,8 +12,11 @@
         :total-steps="totalSteps"
         :completed-steps="completedSteps"
         :is-authenticated="authStore.isAuthenticated"
+        :sql-route-step-number="sqlRouteStepNumber"
+        :sql-route-total-steps="sqlRouteTotalSteps"
         @show-hint="handleShowHint"
         @apply-answer="handleApplyAnswer"
+        @switch-to-sql-route="handleSwitchToSqlRoute"
       />
       <div
         class="content-panel-resize-handle"
@@ -181,8 +184,22 @@ const {
   markStepCompleted,
   userProgress,
   currentLevel,
-  restartCurriculum
+  restartCurriculum,
+  changeCurriculum
 } = useCurriculum()
+
+/** 백엔드 코어에서 보고 있는 스텝이 SQL 집중 루트에도 있으면, 그 루트에서의 순서(1부터). 없으면 0 */
+const sqlRoute = CURRICULUMS.find(c => c.id === 'sql')
+const sqlRouteTotalSteps = sqlRoute?.steps.length ?? 0
+const sqlRouteStepNumber = computed(() => {
+  if (activeCurriculumId.value !== 'backend' || !currentStep.value || !sqlRoute) return 0
+  return sqlRoute.steps.findIndex(s => s.id === currentStep.value?.id) + 1
+})
+
+function handleSwitchToSqlRoute() {
+  if (!currentStep.value) return
+  changeCurriculum('sql', currentStep.value.id)
+}
 
 const totalSteps = computed(() => allSteps.value.length)
 const activeCurriculum = computed(() => {

@@ -156,6 +156,20 @@ describe('흐름 다이어그램 계산', () => {
     expect(box.y + box.height).toBeGreaterThan(project(0, 2.6).y)
   })
 
+  it('viewBox 는 큐브 아래로 꺾여 나가는 연결선도 담는다', () => {
+    const nodes = [
+      { id: 'a', label: 'a', x: 0, y: 1.3, tone: 'gray' as const },
+      { id: 'b', label: 'b', x: 2, y: 0, tone: 'blue' as const },
+      { id: 'c', label: 'c', x: 4, y: 1.3, tone: 'orange' as const }
+    ]
+    const route = isoRoute(project(0, 1.3), project(4, 1.3), [project(2, 0)])
+    const lowest = Math.max(...route.map((p) => p.y))
+    expect(lowest).toBeGreaterThan(Math.max(...nodes.map((n) => project(n.x, n.y).y)))
+
+    const box = computeViewBox(nodes, undefined, route)
+    expect(box.y + box.height).toBeGreaterThan(lowest)
+  })
+
   it('delay 가 없으면 패킷이 순서대로 출발한다', () => {
     const packets = [
       { from: 'a', to: 'b', kind: 'request' as const },

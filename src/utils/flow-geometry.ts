@@ -242,16 +242,29 @@ export interface ViewBox {
   height: number
 }
 
-/** 모든 노드(큐브 + 배지 공간)를 담는 viewBox */
-export function computeViewBox(nodes: FlowNode[], padding = 36): ViewBox {
+/** 연결선 꺾임점 바깥으로 패킷 · 라벨이 보일 여백 */
+const ROUTE_MARGIN = 24
+
+/**
+ * 모든 노드(큐브 + 배지 공간)와 연결선 경로를 담는 viewBox.
+ * 연결선은 큐브보다 아래 · 위로 꺾여 나갈 수 있으므로 routePoints 도 함께 넣는다.
+ */
+export function computeViewBox(nodes: FlowNode[], padding = 36, routePoints: Point[] = []): ViewBox {
   if (nodes.length === 0) return { x: 0, y: 0, width: 100, height: 100 }
 
   const points = nodes.map((n) => project(n.x, n.y))
   const badgeSpace = 30
-  const minX = Math.min(...points.map((p) => p.x)) - CUBE.halfWidth - padding
-  const maxX = Math.max(...points.map((p) => p.x)) + CUBE.halfWidth + padding
-  const minY = Math.min(...points.map((p) => p.y)) - CUBE.depth - CUBE.halfHeight - badgeSpace - padding
-  const maxY = Math.max(...points.map((p) => p.y)) + CUBE.halfHeight + padding
+  let minX = Math.min(...points.map((p) => p.x)) - CUBE.halfWidth - padding
+  let maxX = Math.max(...points.map((p) => p.x)) + CUBE.halfWidth + padding
+  let minY = Math.min(...points.map((p) => p.y)) - CUBE.depth - CUBE.halfHeight - badgeSpace - padding
+  let maxY = Math.max(...points.map((p) => p.y)) + CUBE.halfHeight + padding
+
+  for (const p of routePoints) {
+    minX = Math.min(minX, p.x - ROUTE_MARGIN)
+    maxX = Math.max(maxX, p.x + ROUTE_MARGIN)
+    minY = Math.min(minY, p.y - ROUTE_MARGIN)
+    maxY = Math.max(maxY, p.y + ROUTE_MARGIN)
+  }
 
   return { x: minX, y: minY, width: maxX - minX, height: maxY - minY }
 }

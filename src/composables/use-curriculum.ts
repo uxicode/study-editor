@@ -161,7 +161,11 @@ export function useCurriculum() {
     saveProgress()
   }
 
-  async function changeCurriculum(curriculumId: CurriculumType) {
+  /**
+   * 커리큘럼을 바꾼다.
+   * stepId 를 주면 그 커리큘럼에 같은 스텝이 있을 때 그 스텝을 연다 (예: 백엔드 코어 → SQL 집중 루트로 이어 가기).
+   */
+  async function changeCurriculum(curriculumId: CurriculumType, stepId?: string) {
     activeCurriculumId.value = curriculumId
     userProgress.value.activeCurriculum = curriculumId
     
@@ -173,7 +177,8 @@ export function useCurriculum() {
     const targetCurriculum = CURRICULUMS.find(c => c.id === curriculumId) || CURRICULUMS[0]
     const defaultStep = targetCurriculum.steps[0]?.id || 'week-2-1'
     
-    const targetStep = savedStep || defaultStep
+    const requestedStep = stepId && targetCurriculum.steps.some(s => s.id === stepId) ? stepId : undefined
+    const targetStep = requestedStep || savedStep || defaultStep
     await loadStep(targetStep)
   }
 

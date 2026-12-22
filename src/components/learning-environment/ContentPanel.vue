@@ -23,6 +23,20 @@
         <h2 class="step-title">Step {{ currentStepNumber }}. {{ cleanTitle(step.title) }}</h2>
       </div>
 
+      <!-- SQL 집중 루트 안내 (백엔드 코어에서 겹치는 스텝을 볼 때) -->
+      <div v-if="sqlRouteStepNumber > 0" class="route-callout">
+        <div class="route-callout-text">
+          <strong>🗄️ SQL 집중 루트에도 있는 스텝이에요</strong>
+          <span>
+            SQL 실무만 빠르게 익히고 싶다면 SQL 집중 루트(Step {{ sqlRouteStepNumber }}/{{ sqlRouteTotalSteps }})에서 이어서 학습할 수 있어요.
+            완료 기록은 그대로 유지됩니다.
+          </span>
+        </div>
+        <button type="button" class="route-callout-button" @click="emit('switchToSqlRoute')">
+          SQL 집중 루트로 이어 가기 →
+        </button>
+      </div>
+
       <!-- 미션 -->
       <section class="content-section mission-section">
         <h3 class="section-title">🎯 미션</h3>
@@ -113,14 +127,21 @@ interface Props {
   totalSteps: number
   completedSteps: string[]
   isAuthenticated: boolean
+  /** 이 스텝의 SQL 집중 루트 내 순서(1부터). 백엔드 코어에서 겹치는 스텝이 아니면 0 */
+  sqlRouteStepNumber?: number
+  sqlRouteTotalSteps?: number
 }
 
 interface Emits {
   (e: 'showHint', level: number): void
   (e: 'applyAnswer'): void
+  (e: 'switchToSqlRoute'): void
 }
 
-const props = defineProps<Props>()
+const props = withDefaults(defineProps<Props>(), {
+  sqlRouteStepNumber: 0,
+  sqlRouteTotalSteps: 0
+})
 const emit = defineEmits<Emits>()
 
 import { parseMarkdown } from '@/utils/markdown'
@@ -249,6 +270,64 @@ const displayExercise = computed(() => {
 
   :global(.dark) & {
     border-bottom-color: #374151;
+  }
+}
+
+.route-callout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 16px;
+  padding: 12px 14px;
+  background: #ecfdf5;
+  border: 1px solid #a7f3d0;
+  border-radius: 10px;
+
+  :global(.dark) & {
+    background: rgba(6, 78, 59, 0.35);
+    border-color: #065f46;
+  }
+}
+
+.route-callout-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1 1 240px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: #065f46;
+
+  strong {
+    font-size: 13px;
+  }
+
+  :global(.dark) & {
+    color: #a7f3d0;
+  }
+}
+
+.route-callout-button {
+  flex-shrink: 0;
+  padding: 8px 12px;
+  background: #059669;
+  color: white;
+  border: none;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.2s;
+
+  &:hover {
+    background: #047857;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #34d399;
+    outline-offset: 2px;
   }
 }
 
