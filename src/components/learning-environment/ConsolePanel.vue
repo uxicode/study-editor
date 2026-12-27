@@ -117,6 +117,12 @@
             </div>
           </div>
 
+          <div v-if="validationResult.notices?.length" class="notice-list">
+            <div v-for="(notice, idx) in validationResult.notices" :key="idx" class="notice-item">
+              ℹ️ {{ notice }}
+            </div>
+          </div>
+
           <div v-if="validationResult.passed" class="validation-success">
             <div class="validation-icon">🎉</div>
             <h3>정답입니다!</h3>
@@ -685,6 +691,23 @@ function formatCellValue(value: unknown): string {
 .hint-item {
   background: #2d2d2d;
   padding: 12px;
+  margin-bottom: 8px;
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.notice-list {
+  width: 100%;
+  text-align: left;
+  margin-bottom: 16px;
+}
+
+.notice-item {
+  background: rgba(59, 130, 246, 0.12);
+  border: 1px solid rgba(59, 130, 246, 0.4);
+  color: #bfdbfe;
+  padding: 10px 12px;
   margin-bottom: 8px;
   border-radius: 6px;
   font-size: 13px;

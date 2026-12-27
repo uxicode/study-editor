@@ -74,6 +74,11 @@
       <!-- 로컬 MySQL 실습 (선택) -->
       <section v-if="step.content.localPractice" class="content-section local-practice-section">
         <h3 class="section-title">🖥️ 로컬 MySQL로 직접 해보기 (선택)</h3>
+        <!-- 공통 준비 안내: 처음 실습이 나오는 스텝에서만 펼쳐 둔다 -->
+        <details :key="step.id" class="setup-guide" :open="step.id === FIRST_LOCAL_PRACTICE_STEP_ID">
+          <summary>🧰 처음이라면: MySQL Workbench 로 실습 준비하기 (터미널 없이)</summary>
+          <div class="section-content" v-html="localPracticeSetupHtml"></div>
+        </details>
         <div class="section-content" v-html="formatMarkdown(step.content.localPractice)"></div>
       </section>
 
@@ -145,6 +150,11 @@ const props = withDefaults(defineProps<Props>(), {
 const emit = defineEmits<Emits>()
 
 import { parseMarkdown } from '@/utils/markdown'
+import { LOCAL_PRACTICE_SETUP } from '@/data/local-practice-setup'
+
+/** 백엔드 코어에서 로컬 실습이 처음 나오는 스텝 (여기서는 준비 안내를 펼쳐서 보여 준다) */
+const FIRST_LOCAL_PRACTICE_STEP_ID = 'week-2-1'
+const localPracticeSetupHtml = parseMarkdown(LOCAL_PRACTICE_SETUP)
 
 function formatMarkdown(text: string): string {
   return parseMarkdown(text)
@@ -270,6 +280,43 @@ const displayExercise = computed(() => {
 
   :global(.dark) & {
     border-bottom-color: #374151;
+  }
+}
+
+.setup-guide {
+  margin-bottom: 16px;
+  border: 1px solid #bfdbfe;
+  border-radius: 10px;
+  background: #eff6ff;
+
+  summary {
+    padding: 10px 14px;
+    font-size: 13px;
+    font-weight: 600;
+    color: #1d4ed8;
+    cursor: pointer;
+    user-select: none;
+  }
+
+  &[open] summary {
+    border-bottom: 1px solid #bfdbfe;
+  }
+
+  > .section-content {
+    padding: 4px 14px 12px;
+  }
+
+  :global(.dark) & {
+    background: rgba(30, 58, 138, 0.25);
+    border-color: #1e3a8a;
+
+    summary {
+      color: #93c5fd;
+    }
+
+    &[open] summary {
+      border-bottom-color: #1e3a8a;
+    }
   }
 }
 

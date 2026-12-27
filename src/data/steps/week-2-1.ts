@@ -187,24 +187,17 @@ export const week_2_1: CurriculumStep = {
     expectedOutput: '생성된 테이블: users',
     localPractice: `이 서비스의 채점은 코드 패턴만 확인하기 때문에, 문법 오류는 **진짜 MySQL** 에서만 드러납니다. 한 번만 환경을 만들어 두면 이후 모든 스텝의 실습에 씁니다.
 
-### 1. MySQL 준비 (둘 중 하나)
+### 1. MySQL 준비
 
-\`\`\`bash
-# Docker
-docker run --name study-mysql -e MYSQL_ROOT_PASSWORD=root -e MYSQL_DATABASE=study -p 3306:3306 -d mysql:8
+위의 **"🧰 처음이라면: MySQL Workbench 로 실습 준비하기"** 를 따라 하세요. 터미널 없이 설치 프로그램과 Workbench 화면만으로 준비할 수 있습니다.
 
-# Homebrew
-brew install mysql && brew services start mysql
-\`\`\`
+1. MySQL Community Server 설치 → 서버 켜기
+2. Workbench 에서 Local instance 3306 접속
+3. \`CREATE DATABASE IF NOT EXISTS study;\` → \`USE study;\`
 
-### 2. 접속
+> Docker 나 Homebrew 가 익숙하다면 그쪽으로 설치해도 됩니다. 접속 화면은 똑같이 Workbench 를 쓰면 됩니다.
 
-\`\`\`bash
-docker exec -it study-mysql mysql -uroot -proot study
-# Homebrew: mysql -uroot  →  CREATE DATABASE study; USE study;
-\`\`\`
-
-### 3. 직접 해보기
+### 2. 직접 해보기
 
 1. 이 스텝에서 작성한 \`CREATE TABLE users ...\` 를 그대로 붙여 넣어 실행하세요.
 2. \`SHOW TABLES;\`, \`DESC users;\`, \`SHOW CREATE TABLE users;\` 로 결과를 확인하세요.
@@ -213,7 +206,7 @@ docker exec -it study-mysql mysql -uroot -proot study
 
 > 이후 스텝의 실습은 이 \`study\` 데이터베이스를 이어서 사용합니다.
 
-### 4. 실습용 최소 문법 (지금은 따라 치기만 하세요)
+### 3. 실습용 최소 문법 (지금은 따라 치기만 하세요)
 
 다음 스텝들의 실습에는 아직 배우지 않은 문법이 조금 나옵니다. 제약조건이 실제로 동작하는지 보려면 데이터를 넣어 봐야 하기 때문입니다. **아래 3가지만** 알면 충분하고, 정식 학습은 "기본 쿼리" 스텝(Step 21)에서 합니다.
 

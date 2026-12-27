@@ -7,7 +7,7 @@
 
 import type { Database, SqlJsStatic } from 'sql.js'
 import type { SqlValue } from '@/types/sql-check'
-import { splitSqlStatements, translateStatement } from './translate'
+import { mysqlCompatNotices, splitSqlStatements, toMysqlErrorMessage, translateStatement } from './translate'
 
 export interface SqlScriptFile {
   name: string
@@ -41,6 +41,8 @@ export interface RunOptions {
 export interface ScriptRunResult {
   statements: StatementResult[]
   error?: SqlExecutionError
+  /** MySQL 과 동작이 다른 문법을 썼을 때의 안내 (예: FOR UPDATE 는 잠그지 않음) */
+  notices: string[]
 }
 
 type WasmLocator = (fileName: string) => string
@@ -100,6 +102,7 @@ export class SqlSession {
   /** 파일들을 순서대로 실행한다. 첫 오류에서 멈추고 오류 위치를 돌려준다. */
   runFiles(files: SqlScriptFile[], options: RunOptions = {}): ScriptRunResult {
     const statements: StatementResult[] = []
+    const notices = new Set<string>()
 
     for (const file of files) {
       const originals = splitSqlStatements(file.content)
@@ -110,6 +113,7 @@ export class SqlSession {
         const translated = translateStatement(original)
 
         if (options.onlyDdl && !ddl) continue
+        mysqlCompatNotices(original).forEach((notice) => notices.add(notice))
 
         for (const sql of translated) {
           try {
@@ -118,11 +122,12 @@ export class SqlSession {
           } catch (error) {
             return {
               statements,
+              notices: [...notices],
               error: {
                 file: file.name,
                 index: i + 1,
                 sql: original,
-                message: error instanceof Error ? error.message : String(error)
+                message: toMysqlErrorMessage(error instanceof Error ? error.message : String(error))
               }
             }
           }
@@ -130,7 +135,7 @@ export class SqlSession {
       }
     }
 
-    return { statements }
+    return { statements, notices: [...notices] }
   }
 
   /** 구문 하나를 실행하고 결과 집합을 돌려준다 */

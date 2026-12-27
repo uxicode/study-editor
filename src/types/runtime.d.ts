@@ -32,6 +32,8 @@ export interface ValidationResult {
   passed: boolean
   errors: ValidationError[]
   hints: string[]
+  /** 정답 여부와 무관한 안내 (예: SQL 엔진이 MySQL 과 다르게 동작하는 부분) */
+  notices?: string[]
   nextStep?: string
   functionTestResults?: FunctionTestResult[]
 }

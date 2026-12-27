@@ -239,3 +239,106 @@ INSERT INTO t (v) VALUES ('x;y'); /* c; d */ SELECT 1;`)
     expect(translateStatement('EXPLAIN SELECT * FROM t')).toEqual(['EXPLAIN QUERY PLAN SELECT * FROM t'])
   })
 })
+
+describe('MySQL 과 같은 동작', () => {
+  async function run(sql: string) {
+    const { createSqlSession } = await import('@/lib/sql-engine/engine')
+    const session = await createSqlSession()
+    if (!session) throw new Error('SQL 엔진을 불러오지 못했습니다')
+    try {
+      const result = session.runFiles([{ name: 'schema.sql', content: sql }])
+      return { ...result, last: result.statements[result.statements.length - 1] }
+    } finally {
+      session.close()
+    }
+  }
+
+  const SCHEMA = `CREATE TABLE users (
+  id INT UNSIGNED AUTO_INCREMENT PRIMARY KEY,
+  name VARCHAR(5) NOT NULL,
+  code CHAR(2),
+  age TINYINT UNSIGNED,
+  score INT,
+  price DECIMAL(10, 2),
+  visits INT NOT NULL DEFAULT 0,
+  created_at DATETIME(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3),
+  UNIQUE KEY uq_name (name)
+);`
+
+  describe('MySQL 이 거부하는 값은 거부한다', () => {
+    it.each([
+      ["INSERT INTO users (name) VALUES ('abcdef')", "ERROR 1406 (22001): Data too long for column 'name'"],
+      ["INSERT INTO users (name, code) VALUES ('a', 'abc')", "ERROR 1406 (22001): Data too long for column 'code'"],
+      ["INSERT INTO users (name, age) VALUES ('a', -1)", "ERROR 1264 (22003): Out of range value for column 'age' — TINYINT UNSIGNED 는 0 ~ 255"],
+      ["INSERT INTO users (name, age) VALUES ('a', 256)", "ERROR 1264 (22003): Out of range value for column 'age'"],
+      ["INSERT INTO users (name, score) VALUES ('a', 2147483648)", "ERROR 1264 (22003): Out of range value for column 'score' — INT 는 -2147483648 ~ 2147483647"],
+      ["INSERT INTO users (name, score) VALUES ('a', 'abc')", "ERROR 1366 (HY000): Incorrect integer value for column 'score'"],
+      ["INSERT INTO users (name, price) VALUES ('a', 'free')", "ERROR 1366 (HY000): Incorrect decimal value for column 'price'"],
+      ["UPDATE users SET age = age - 100 WHERE id = 1", "Out of range value for column 'age'"]
+    ])('%s', async (statement, expected) => {
+      const { error } = await run(`${SCHEMA}\nINSERT INTO users (name, age) VALUES ('seed', 10);\n${statement};`)
+      expect(error?.message).toContain(expected)
+    })
+
+    it('범위 안의 값 · 숫자 문자열 · NULL · 한글 5자는 저장한다', async () => {
+      const { error } = await run(`${SCHEMA}
+INSERT INTO users (name, code, age, score, price) VALUES ('홍길동입니', 'KR', 255, '42', '19.99');
+INSERT INTO users (name, age, score, price) VALUES ('b', NULL, -2147483648, NULL);`)
+      expect(error).toBeUndefined()
+    })
+
+    it('컬럼 정의(PRAGMA)는 그대로라 구조 채점에 영향이 없다', async () => {
+      const { last } = await run(`${SCHEMA}\nSELECT type FROM pragma_table_info('users') WHERE name IN ('name', 'age', 'created_at') ORDER BY cid;`)
+      expect(last.rows).toEqual([['VARCHAR(5)'], ['TINYINT'], ['DATETIME(3)']])
+    })
+  })
+
+  describe('MySQL 전용 문법을 실행한다', () => {
+    it('INSERT IGNORE 는 중복 행을 건너뛴다', async () => {
+      const { error, last } = await run(`${SCHEMA}
+INSERT INTO users (name) VALUES ('kim');
+INSERT IGNORE INTO users (name) VALUES ('kim'), ('lee');
+SELECT name FROM users ORDER BY id;`)
+      expect(error).toBeUndefined()
+      expect(last.rows).toEqual([['kim'], ['lee']])
+    })
+
+    it('ON DUPLICATE KEY UPDATE 는 VALUES() 와 기존 값을 모두 쓸 수 있다', async () => {
+      const { error, last } = await run(`${SCHEMA}
+INSERT INTO users (name, score) VALUES ('kim', 1);
+INSERT INTO users (name, score) VALUES ('kim', 5) ON DUPLICATE KEY UPDATE score = VALUES(score), visits = visits + 1;
+INSERT INTO users (name, score) VALUES ('kim', 9) AS new ON DUPLICATE KEY UPDATE score = new.score + users.score, visits = visits + 1;
+SELECT name, score, visits FROM users;`)
+      expect(error).toBeUndefined()
+      expect(last.rows).toEqual([['kim', 14, 2]])
+    })
+
+    it('SELECT ... FOR UPDATE 는 실행되고, 잠그지 않는다는 안내를 남긴다', async () => {
+      const { error, last, notices } = await run(`${SCHEMA}
+INSERT INTO users (name) VALUES ('kim');
+START TRANSACTION;
+SELECT name FROM users WHERE id = 1 FOR UPDATE;
+COMMIT;
+SELECT name FROM users WHERE id = 1 FOR SHARE;
+SELECT name FROM users WHERE id = 1 LOCK IN SHARE MODE;`)
+      expect(error).toBeUndefined()
+      expect(last.rows).toEqual([['kim']])
+      expect(notices).toHaveLength(1)
+      expect(notices[0]).toContain('문법만 통과')
+    })
+
+    it('DATETIME(3) 과 CURRENT_TIMESTAMP(3) · NOW(3) 를 쓸 수 있다', async () => {
+      const { error, last } = await run(`${SCHEMA}
+INSERT INTO users (name) VALUES ('kim');
+UPDATE users SET created_at = NOW(3);
+SELECT created_at IS NOT NULL, CURRENT_TIMESTAMP(3) IS NOT NULL FROM users;`)
+      expect(error).toBeUndefined()
+      expect(last.rows).toEqual([[1, 1]])
+    })
+
+    it('FOR UPDATE 가 없으면 안내도 없다', async () => {
+      const { notices } = await run(`${SCHEMA}\nSELECT * FROM users;`)
+      expect(notices).toEqual([])
+    })
+  })
+})

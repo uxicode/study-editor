@@ -1,7 +1,9 @@
 /**
  * MySQL 문법 → SQLite 문법 변환.
  *
- * 학습 커리큘럼이 쓰는 MySQL 전용 문법만 다룬다 (AUTO_INCREMENT, 인라인 KEY, ENGINE, COMMENT, EXPLAIN 등).
+ * 학습 커리큘럼이 쓰는 MySQL 전용 문법만 다룬다 (AUTO_INCREMENT, 인라인 KEY, ENGINE, COMMENT, EXPLAIN,
+ * INSERT IGNORE, ON DUPLICATE KEY UPDATE, SELECT ... FOR UPDATE, CURRENT_TIMESTAMP(3) 등).
+ * MySQL 이 거부하는 값(VARCHAR 길이 초과, UNSIGNED 음수, INT 범위 초과, 정수 칸의 문자열)은 숨은 CHECK 제약으로 거부한다.
  * 지원하지 않는 문법은 그대로 두어 SQLite 가 오류를 내도록 한다.
  */
 
@@ -77,17 +79,155 @@ export function translateStatement(statement: string): string[] {
     const rest = sql
       .replace(/^EXPLAIN\s+(?:ANALYZE\s+|FORMAT\s*=\s*\w+\s+)?/i, '')
       .replace(/^QUERY\s+PLAN\s+/i, '')
-    return [`EXPLAIN QUERY PLAN ${replaceFunctions(rest)}`]
+    return [`EXPLAIN QUERY PLAN ${translateDml(rest)}`]
   }
   if (/^CREATE\s+(?:TEMPORARY\s+)?TABLE\b/i.test(sql)) {
     return translateCreateTable(sql)
   }
 
-  return [replaceFunctions(sql)]
+  return [translateDml(sql)]
 }
 
+/** NOW(), NOW(3), CURRENT_TIMESTAMP(3) → CURRENT_TIMESTAMP (SQLite 는 소수점 초 정밀도 인자를 받지 않는다) */
 function replaceFunctions(sql: string): string {
-  return sql.replace(/\bNOW\s*\(\s*\)/gi, 'CURRENT_TIMESTAMP')
+  return sql.replace(/\b(?:NOW|CURRENT_TIMESTAMP|LOCALTIMESTAMP)\s*\(\s*\d*\s*\)/gi, 'CURRENT_TIMESTAMP')
+}
+
+const LOCKING_READ = /\s+(?:FOR\s+(?:UPDATE|SHARE)(?:\s+OF\s+[\w`"\s,]+?)?(?:\s+(?:NOWAIT|SKIP\s+LOCKED))?|LOCK\s+IN\s+SHARE\s+MODE)\s*$/i
+
+/** SELECT/INSERT/UPDATE 등 데이터 조작 구문 변환 */
+function translateDml(statement: string): string {
+  let sql = replaceFunctions(statement)
+
+  // SELECT ... FOR UPDATE / FOR SHARE / LOCK IN SHARE MODE → 잠금 절 제거 (SQLite 에는 행 잠금이 없다)
+  sql = sql.replace(LOCKING_READ, '')
+
+  // INSERT IGNORE INTO → INSERT OR IGNORE INTO
+  sql = sql.replace(/^INSERT\s+IGNORE\s+(?:INTO\s+)?/i, 'INSERT OR IGNORE INTO ')
+
+  return translateOnDuplicateKey(sql)
+}
+
+/**
+ * INSERT ... ON DUPLICATE KEY UPDATE a = VALUES(a) → INSERT ... ON CONFLICT DO UPDATE SET a = excluded.a
+ * MySQL 8 의 행 별칭(`VALUES (...) AS new ... new.a`)도 excluded 로 바꾼다.
+ */
+function translateOnDuplicateKey(sql: string): string {
+  const match = sql.match(/\bON\s+DUPLICATE\s+KEY\s+UPDATE\b/i)
+  if (!match || match.index === undefined) return sql
+
+  let head = sql.slice(0, match.index).trimEnd()
+  let assignments = sql.slice(match.index + match[0].length).trim()
+
+  const alias = head.match(/\)\s+AS\s+([`"]?)(\w+)\1(?:\s*\([^)]*\))?$/i)
+  if (alias) {
+    head = head.slice(0, head.length - alias[0].length + 1)
+    assignments = assignments.replace(new RegExp(`\\b${alias[2]}\\.`, 'g'), 'excluded.')
+  }
+  assignments = assignments.replace(/\bVALUES\s*\(\s*([`"]?\w+[`"]?)\s*\)/gi, 'excluded.$1')
+
+  return `${head} ON CONFLICT DO UPDATE SET ${assignments}`
+}
+
+/** 학습자가 MySQL 에만 있는 기능을 썼을 때 보여 줄 안내 (채점에는 영향 없음) */
+export function mysqlCompatNotices(statement: string): string[] {
+  const notices: string[] = []
+  if (/^\s*(?:\(\s*)?SELECT\b/i.test(statement) && LOCKING_READ.test(statement.trim())) {
+    notices.push(
+      'SELECT ... FOR UPDATE / FOR SHARE 는 문법만 통과합니다. 이 앱의 SQL 엔진(SQLite)은 한 사람만 접속하므로 실제 행 잠금이나 잠금 대기는 일어나지 않습니다. 잠금 동작은 로컬 MySQL 에서 터미널 두 개로 확인하세요.'
+    )
+  }
+  return notices
+}
+
+/* ------------------------------------------------------------------ *
+ * MySQL 처럼 값 거부하기
+ * SQLite 는 VARCHAR(n) 길이, UNSIGNED, INT 범위, 정수 칸의 문자열을 검사하지 않는다.
+ * CREATE TABLE 을 변환할 때 이름 붙은 CHECK 제약을 몰래 추가하고, 위반 오류를 MySQL 오류 문구로 바꾼다.
+ * ------------------------------------------------------------------ */
+
+const HIDDEN_PREFIX = '__mysql_'
+
+const INTEGER_RANGES: Record<string, { signed: [string, string] | null; unsigned: string }> = {
+  TINYINT: { signed: ['-128', '127'], unsigned: '255' },
+  BOOL: { signed: ['-128', '127'], unsigned: '255' },
+  BOOLEAN: { signed: ['-128', '127'], unsigned: '255' },
+  SMALLINT: { signed: ['-32768', '32767'], unsigned: '65535' },
+  MEDIUMINT: { signed: ['-8388608', '8388607'], unsigned: '16777215' },
+  INT: { signed: ['-2147483648', '2147483647'], unsigned: '4294967295' },
+  INTEGER: { signed: ['-2147483648', '2147483647'], unsigned: '4294967295' },
+  // SQLite 정수 자체가 BIGINT 범위라 부호 있는 BIGINT 는 따로 검사할 필요가 없다
+  BIGINT: { signed: null, unsigned: '18446744073709551615' }
+}
+
+const DECIMAL_TYPES = new Set(['DECIMAL', 'NUMERIC', 'DEC', 'FIXED', 'FLOAT', 'DOUBLE', 'REAL'])
+const STRING_LENGTH_TYPES = new Set(['VARCHAR', 'CHAR', 'NVARCHAR', 'NCHAR'])
+
+function hiddenChecksFor(definition: string): string[] {
+  if (/\bAUTO_INCREMENT\b/i.test(definition)) return []
+
+  const match = definition.match(/^([`"]?)(\w+)\1\s+(\w+)\s*(?:\(\s*([^)]*?)\s*\))?((?:\s*\b(?:UNSIGNED|SIGNED|ZEROFILL)\b)*)/i)
+  if (!match) return []
+
+  const [, , name, rawType, param, modifiers] = match
+  const column = `"${name}"`
+  const type = rawType.toUpperCase()
+  const unsigned = /\bUNSIGNED\b/i.test(modifiers ?? '')
+  const checks: string[] = []
+
+  if (STRING_LENGTH_TYPES.has(type)) {
+    const length = param === undefined ? (type.endsWith('CHAR') && !type.includes('VAR') ? 1 : null) : Number(param)
+    if (length !== null && Number.isInteger(length)) {
+      checks.push(`CONSTRAINT ${HIDDEN_PREFIX}len__${name}__${length} CHECK (length(${column}) <= ${length})`)
+    }
+    return checks
+  }
+
+  const integer = INTEGER_RANGES[type]
+  if (integer || DECIMAL_TYPES.has(type)) {
+    checks.push(`CONSTRAINT ${HIDDEN_PREFIX}num__${name}__${integer ? 'integer' : 'decimal'} CHECK (typeof(${column}) IN ('integer', 'real', 'null'))`)
+  }
+  if (integer) {
+    const range: [string, string] | null = unsigned ? ['0', integer.unsigned] : integer.signed
+    if (range) {
+      const label = `${type}${unsigned ? '_UNSIGNED' : ''}`
+      // BIGINT UNSIGNED 의 상한은 SQLite 정수로 표현할 수 없으므로 하한만 검사한다
+      const condition = type === 'BIGINT' ? `${column} >= 0` : `${column} BETWEEN ${range[0]} AND ${range[1]}`
+      checks.push(`CONSTRAINT ${HIDDEN_PREFIX}range__${name}__${label} CHECK (${condition})`)
+    }
+  } else if (unsigned && DECIMAL_TYPES.has(type)) {
+    checks.push(`CONSTRAINT ${HIDDEN_PREFIX}range__${name}__${type}_UNSIGNED CHECK (${column} >= 0)`)
+  }
+
+  return checks
+}
+
+function rangeText(label: string): string {
+  const unsigned = label.endsWith('_UNSIGNED')
+  const type = label.replace(/_UNSIGNED$/, '')
+  const integer = INTEGER_RANGES[type]
+  if (!integer) return unsigned ? `${type} UNSIGNED 는 음수를 저장할 수 없습니다` : type
+  if (unsigned) return `${type} UNSIGNED 는 0 ~ ${integer.unsigned} 만 저장할 수 있습니다`
+  return integer.signed ? `${type} 는 ${integer.signed[0]} ~ ${integer.signed[1]} 만 저장할 수 있습니다` : type
+}
+
+/**
+ * 숨은 CHECK 제약 위반을 MySQL 오류 문구로 바꾼다. 해당하지 않으면 원래 메시지를 그대로 돌려준다.
+ * (채점의 `rejects` 검사는 원래 SQLite 메시지로 판단하므로, 화면에 보여 줄 때만 쓴다)
+ */
+export function toMysqlErrorMessage(message: string): string {
+  const match = message.match(/CHECK constraint failed: __mysql_(len|num|range)__(\w+?)__(\w+)/)
+  if (!match) return message
+
+  const [, kind, column, detail] = match
+  switch (kind) {
+    case 'len':
+      return `ERROR 1406 (22001): Data too long for column '${column}' — 최대 ${detail}자까지 저장할 수 있습니다`
+    case 'num':
+      return `ERROR 1366 (HY000): Incorrect ${detail} value for column '${column}' — 숫자 칸에 문자열은 저장할 수 없습니다`
+    default:
+      return `ERROR 1264 (22003): Out of range value for column '${column}' — ${rangeText(detail)}`
+  }
 }
 
 interface CreateTableParts {
@@ -194,6 +334,7 @@ function isTableConstraint(definition: string): boolean {
 }
 
 function translateColumn(definition: string): string {
+  const hiddenChecks = hiddenChecksFor(definition)
   let column = definition
     .replace(/\b(?:UNSIGNED|ZEROFILL)\b/gi, '')
     .replace(/\bCOMMENT\s+'(?:[^']|'')*'/gi, '')
@@ -217,5 +358,5 @@ function translateColumn(definition: string): string {
     }
   }
 
-  return column.replace(/\s+/g, ' ').trim()
+  return [column, ...hiddenChecks].join(' ').replace(/\s+/g, ' ').trim()
 }

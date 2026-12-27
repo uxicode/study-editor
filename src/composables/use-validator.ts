@@ -161,6 +161,7 @@ export function useValidator() {
       passed,
       errors,
       hints,
+      notices: sqlResult?.available && sqlResult.notices.length > 0 ? sqlResult.notices : undefined,
       nextStep: passed ? getNextStepId(step.id) : undefined,
       functionTestResults: functionTestResults.length > 0 ? functionTestResults : undefined
     }

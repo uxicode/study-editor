@@ -86,6 +86,47 @@ export function useFetchUsers() {
     expect(answer).toContain('useState<User[]>(initialUsers)')
     expect(await errorsFor('week-7-final', { 'components/Dashboard.tsx': answer })).toEqual([])
   })
+
+  const orderServer = (body: string) => `import { Prisma, PrismaClient } from '@prisma/client'
+const prisma = new PrismaClient()
+export async function order(productId: number, quantity: number) {
+  return prisma.$transaction(async (tx) => {
+${body}
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead })
+}
+// MySQL 기본 격리 수준은 REPEATABLE READ`
+
+  it('week-4-8: 남은 수량을 확인하지 않는 decrement 만으로는 통과하지 못한다', async () => {
+    const errors = await errorsFor('week-4-8', {
+      'server.ts': orderServer(`    await tx.product.update({ where: { id: productId }, data: { stock: { decrement: quantity } } })
+    return tx.order.create({ data: { productId, quantity } })`)
+    })
+    expect(errors).toEqual([
+      '재고 차감은 tx.product.updateMany(...) 로 해야 합니다 (조건에 맞는 행이 없을 때 count 로 알 수 있습니다).',
+      'updateMany 의 where 에 stock: { gte: quantity } 조건을 걸어 재고가 충분할 때만 줄여야 합니다 (없으면 재고가 음수가 됩니다).',
+      'updateMany 가 돌려준 count 가 0 이면 throw 로 에러를 던져 트랜잭션을 롤백해야 합니다.'
+    ])
+  })
+
+  it('week-4-8: 조건은 걸었지만 count 를 확인하지 않으면 거부한다', async () => {
+    const errors = await errorsFor('week-4-8', {
+      'server.ts': orderServer(`    await tx.product.updateMany({ where: { id: productId, stock: { gte: quantity } }, data: { stock: { decrement: quantity } } })
+    return tx.order.create({ data: { productId, quantity } })`)
+    })
+    expect(errors).toEqual(['updateMany 가 돌려준 count 가 0 이면 throw 로 에러를 던져 트랜잭션을 롤백해야 합니다.'])
+  })
+
+  it('week-4-8: result.count 를 쓰는 다른 형태의 정답도 통과한다', async () => {
+    const errors = await errorsFor('week-4-8', {
+      'server.ts': orderServer(`    const result = await tx.product.updateMany({
+      where: { id: productId, stock: { gte: quantity } },
+      data: { stock: { decrement: quantity } }
+    })
+    if (!result.count) throw new Error('재고 부족')
+    return tx.order.create({ data: { productId, quantity } })`)
+    })
+    expect(errors).toEqual([])
+  })
 })
 
 describe('week-5 정답 코드는 실제로 올바르게 동작한다', () => {
@@ -130,5 +171,65 @@ describe('week-5 정답 코드는 실제로 올바르게 동작한다', () => {
     ])
     expect(results.filter((r) => !r.passed)).toEqual([])
     expect(results).toHaveLength(1)
+  })
+})
+
+describe('week-4-9 멱등성 채점', () => {
+  beforeAll(() => {
+    vi.spyOn(console, 'log').mockImplementation(() => undefined)
+  })
+  afterAll(() => {
+    vi.restoreAllMocks()
+  })
+
+  const schema = (field: string) => `model Order {
+  id Int @id @default(autoincrement())
+${field}
+  userId Int
+  amount Int
+}`
+  const server = (body: string) => `import { Prisma, PrismaClient } from '@prisma/client'
+const prisma = new PrismaClient()
+export async function createOrder(idempotencyKey: string, userId: number, amount: number) {
+${body}
+}`
+  const GOOD_BODY = `  try {
+    return await prisma.order.create({ data: { idempotencyKey, userId, amount } })
+  } catch (err) {
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+      return prisma.order.findUnique({ where: { idempotencyKey } })
+    }
+    throw err
+  }`
+
+  it('변수 이름을 err 로 바꾸고 findUnique 를 써도 통과한다', async () => {
+    const errors = await errorsFor('week-4-9', {
+      'prisma/schema.prisma': schema('  idempotencyKey String @unique'),
+      'server.ts': server(GOOD_BODY)
+    })
+    expect(errors).toEqual([])
+  })
+
+  it('"확인 후 생성" 방식은 통과하지 못한다', async () => {
+    const errors = await errorsFor('week-4-9', {
+      'prisma/schema.prisma': schema('  idempotencyKey String @unique'),
+      'server.ts': server(`  const existing = await prisma.order.findFirst({ where: { idempotencyKey } })
+  if (existing) return existing
+  return prisma.order.create({ data: { idempotencyKey, userId, amount } })`)
+    })
+    expect(errors).toContain("에러 코드가 'P2002'(유니크 제약 위반)인지 확인해야 합니다.")
+    expect(errors.some((e) => e.startsWith('try 안에서 return await'))).toBe(true)
+  })
+
+  it('@unique 가 없거나, await 없이 return 하거나, 다른 에러를 삼키면 거부한다', async () => {
+    const errors = await errorsFor('week-4-9', {
+      'prisma/schema.prisma': schema('  idempotencyKey String'),
+      'server.ts': server(GOOD_BODY.replace('return await', 'return').replace('    throw err\n', ''))
+    })
+    expect(errors).toEqual([
+      'Order 모델에 idempotencyKey String @unique 필드가 있어야 합니다.',
+      'try 안에서 return await prisma.order.create({ data: { idempotencyKey, ... } }) 로 주문을 만들어야 합니다 (await 가 없으면 catch 로 에러가 오지 않습니다).',
+      'P2002 가 아닌 에러는 catch 에서 받은 에러를 그대로 다시 던져야 합니다 (예: throw e).'
+    ])
   })
 })

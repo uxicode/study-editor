@@ -7,7 +7,7 @@ export const week_4_8: CurriculumStep = {
   category: 'advanced',
   content: {
     mission:
-      '재고 차감 트랜잭션에 `isolationLevel` 옵션을 지정하고, 동시 주문에서도 재고가 틀어지지 않도록 `decrement` 로 원자적으로 줄이세요. 마지막으로 MySQL(InnoDB)의 기본 격리 수준이 무엇인지 `//` 주석 한 줄로 적으세요.',
+      '재고 차감 트랜잭션에 `isolationLevel` 옵션을 지정하세요. 재고는 `updateMany` 에 `stock: { gte: quantity }` 조건을 걸어 **남은 수량이 충분할 때만** `decrement` 로 줄이고, 바뀐 행이 0개(`count === 0`)면 에러를 던져 주문까지 롤백하세요. 마지막으로 MySQL(InnoDB)의 기본 격리 수준을 `//` 주석 한 줄로 적으세요.',
     theory: `
       ## 왜 격리 수준을 알아야 할까
 
@@ -49,6 +49,42 @@ export const week_4_8: CurriculumStep = {
 
       "읽고 판단해야" 하는 경우라면 \`SELECT ... FOR UPDATE\` (Prisma 에서는 \`$queryRaw\`) 로 행을 잠급니다.
 
+      ## decrement 만으로는 재고가 음수가 된다
+
+      \`decrement\` 는 "몇 개 남았는지" 를 **확인하지 않고** 무조건 뺍니다.
+      재고가 1개인데 3개 주문이 들어오면 \`stock = 1 - 3 = -2\` 가 그대로 저장됩니다. (MySQL \`INT\` 는 음수를 막지 않습니다.)
+      동시 주문 두 건이 각각 1개씩 사도 마찬가지로, 남은 1개를 둘 다 가져가 \`-1\` 이 됩니다.
+
+      해결책은 **"충분할 때만 빼라"** 를 UPDATE 의 WHERE 조건으로 넣는 것입니다.
+
+      \`\`\`sql
+      UPDATE Product SET stock = stock - 3 WHERE id = 1 AND stock >= 3;
+      -- 재고가 충분하면 1 row affected, 부족하면 0 rows affected (아무것도 안 바뀜)
+      \`\`\`
+
+      확인과 차감이 **한 문장** 안에서 일어나므로, 동시에 와도 DB 가 행을 잠그고 차례대로 조건을 다시 확인합니다.
+      두 번째 주문은 이미 줄어든 재고를 보고 \`0 rows affected\` 가 됩니다.
+
+      Prisma 에서는 \`updateMany\` 로 씁니다.
+
+      | 메서드 | 조건에 맞는 행이 없으면 | 돌려주는 값 |
+      |---|---|---|
+      | \`update\` | 에러 (P2025) | 바뀐 행 |
+      | \`updateMany\` | 에러 없이 끝남 | \`{ count: 바뀐 행 수 }\` |
+
+      \`\`\`ts
+      const { count } = await tx.product.updateMany({
+        where: { id: productId, stock: { gte: quantity } },  // 남은 재고가 quantity 이상일 때만
+        data: { stock: { decrement: quantity } }
+      })
+      if (count === 0) {
+        throw new Error('재고가 부족합니다')  // 콜백에서 throw → $transaction 전체 롤백
+      }
+      \`\`\`
+
+      \`$transaction\` 콜백 안에서 에러를 던지면 Prisma 가 **ROLLBACK** 합니다.
+      그래서 같은 트랜잭션에서 만든 주문(\`order.create\`)도 함께 취소되어, "재고는 그대로인데 주문만 생긴" 상태가 남지 않습니다.
+
       ## Prisma 에서 격리 수준 지정
 
       \`\`\`ts
@@ -74,16 +110,20 @@ export const week_4_8: CurriculumStep = {
       '4가지 이상 현상과 4단계 격리 수준의 관계 설명하기',
       'MySQL(InnoDB) 기본 격리 수준과 MVCC 이해',
       '격리 수준으로 막히지 않는 Lost Update 를 원자적 UPDATE 로 막기',
+      '조건부 UPDATE(stock >= quantity)와 count 확인으로 재고가 음수가 되지 않게 하기',
       'Prisma $transaction 에서 isolationLevel 지정하기'
     ],
     exercise: `
 1. \`server.ts\` 의 \`order\` 함수에서 \`prisma.$transaction(async (tx) => { ... }, { isolationLevel: ... })\` 형태로 트랜잭션을 여세요.
 2. 격리 수준은 \`Prisma.TransactionIsolationLevel.<수준>\` 으로 지정합니다 (어떤 수준이든 괜찮습니다).
-3. 재고는 \`stock: { decrement: quantity }\` 로 줄이세요.
-4. MySQL(InnoDB) 의 기본 격리 수준을 \`//\` 주석으로 적으세요 (예: \`// MySQL 기본 격리 수준은 REPEATABLE READ\`).
+3. 재고는 \`tx.product.updateMany\` 로 줄입니다. \`where\` 에 \`stock: { gte: quantity }\` 조건을, \`data\` 에 \`stock: { decrement: quantity }\` 를 넣으세요.
+4. \`updateMany\` 가 돌려준 \`count\` 가 0 이면 \`throw new Error(...)\` 로 에러를 던져 트랜잭션을 롤백하세요.
+5. MySQL(InnoDB) 의 기본 격리 수준을 \`//\` 주석으로 적으세요 (예: \`// MySQL 기본 격리 수준은 REPEATABLE READ\`).
     `.trim(),
-    expectedOutput: '격리 수준 지정 + 원자적 재고 차감 — 모든 채점 항목 통과',
-    localPractice: `격리 수준은 **터미널 두 개**로 직접 봐야 이해됩니다. 로컬 MySQL 에서 세션 A, B 를 따로 열어 보세요.
+    expectedOutput: '격리 수준 지정 + 재고가 충분할 때만 원자적 차감 + 부족하면 롤백 — 모든 채점 항목 통과',
+    localPractice: `격리 수준은 **세션 두 개**로 직접 봐야 이해됩니다. Workbench 에서 접속을 두 번 열어 세션 A, B 를 만드세요. (위 준비 안내의 "4. 세션 두 개 만들기")
+
+아래 예제는 왼쪽이 세션 A, 오른쪽이 세션 B 입니다. 위에서부터 **한 문장씩** 해당 세션 탭에서 실행하세요.
 
 \`\`\`sql
 -- 준비
@@ -124,8 +164,26 @@ UPDATE product SET stock = stock - 1 WHERE id=1;
 COMMIT;                                      -- 이제 B 가 풀리고 줄어든 값을 읽음
 \`\`\`
 
+**실험 4 — 조건부 UPDATE 로 음수 재고 막기**
+
+\`\`\`sql
+UPDATE product SET stock = 1 WHERE id=1;
+
+-- A                                                       -- B
+START TRANSACTION;                                         START TRANSACTION;
+UPDATE product SET stock = stock - 1
+  WHERE id=1 AND stock >= 1;   -- 1 row affected
+                                                           UPDATE product SET stock = stock - 1
+                                                             WHERE id=1 AND stock >= 1;  -- 대기!
+COMMIT;
+                                                           -- 풀리면 0 rows affected (조건을 다시 확인함)
+                                                           ROLLBACK;  -- 앱에서는 count === 0 → throw → 롤백
+SELECT stock FROM product WHERE id=1;  -- 0 (음수가 아님)
+\`\`\`
+
 Prisma 에서 \`new PrismaClient({ log: ['query'] })\` 를 켜고 위 \`order\` 함수를 실행하면
-\`SET TRANSACTION ISOLATION LEVEL ...\` → \`BEGIN\` → \`UPDATE ... SET stock = stock - ?\` → \`COMMIT\` 순서로 나가는 것도 확인할 수 있습니다.`
+\`SET TRANSACTION ISOLATION LEVEL ...\` → \`BEGIN\` → \`UPDATE ... SET stock = stock - ? WHERE id = ? AND stock >= ?\` → \`COMMIT\` 순서로 나가는 것도 확인할 수 있습니다.
+재고보다 많이 주문하면 \`UPDATE\` 뒤에 \`COMMIT\` 대신 \`ROLLBACK\` 이 찍힙니다.`
   },
   initialFiles: [
     {
@@ -167,7 +225,8 @@ const prisma = new PrismaClient({ log: ['query'] })
 
 export async function order(productId: number, quantity: number) {
   // TODO: 트랜잭션을 열고 isolationLevel 을 지정하세요.
-  // TODO: 주문을 만들고, 재고를 decrement 로 원자적으로 줄이세요.
+  // TODO: updateMany 에 stock: { gte: quantity } 조건을 걸고 decrement 로 재고를 줄이세요.
+  // TODO: count 가 0 이면 에러를 던져 롤백하고, 아니면 주문을 만드세요.
 }
 
 // TODO: MySQL(InnoDB) 의 기본 격리 수준을 주석으로 적으세요.
@@ -197,6 +256,24 @@ export async function order(productId: number, quantity: number) {
       {
         type: 'regex',
         target: 'server.ts',
+        pattern: /\btx\.product\.updateMany\s*\(/,
+        message: '재고 차감은 tx.product.updateMany(...) 로 해야 합니다 (조건에 맞는 행이 없을 때 count 로 알 수 있습니다).'
+      },
+      {
+        type: 'regex',
+        target: 'server.ts',
+        pattern: /stock\s*:\s*\{\s*gte\s*:\s*quantity\s*\}/,
+        message: 'updateMany 의 where 에 stock: { gte: quantity } 조건을 걸어 재고가 충분할 때만 줄여야 합니다 (없으면 재고가 음수가 됩니다).'
+      },
+      {
+        type: 'regex',
+        target: 'server.ts',
+        pattern: /(?:\bcount\s*===?\s*0|!\s*(?:\w+\.)?count\b|\bcount\s*<\s*1)\s*\)?\s*\{?(?:\s*\/\/[^\n]*)*\s*throw\b/,
+        message: 'updateMany 가 돌려준 count 가 0 이면 throw 로 에러를 던져 트랜잭션을 롤백해야 합니다.'
+      },
+      {
+        type: 'regex',
+        target: 'server.ts',
         pattern: /\/\/[^\n]*(REPEATABLE[\s_-]?READ|RepeatableRead)/i,
         message: 'MySQL(InnoDB) 의 기본 격리 수준을 // 주석으로 적어야 합니다.'
       }
@@ -213,7 +290,7 @@ export async function order(productId: number, quantity: number) {
     {
       level: 1,
       content:
-        '`$transaction` 의 첫 인자는 `async (tx) => { ... }` 콜백, 두 번째 인자는 `{ isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead }` 같은 옵션 객체입니다.'
+        '`$transaction` 의 첫 인자는 `async (tx) => { ... }` 콜백, 두 번째 인자는 `{ isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead }` 같은 옵션 객체입니다. 재고는 `const { count } = await tx.product.updateMany({ where: { id: productId, stock: { gte: quantity } }, data: { ... } })` 처럼 줄이고, `if (count === 0) throw ...` 로 확인하세요.'
     },
     {
       level: 2,
@@ -221,6 +298,9 @@ export async function order(productId: number, quantity: number) {
 - 콜백(interactive) 방식의 prisma.$transaction(async (tx) => ...) 을 사용해야 합니다.
 - isolationLevel: Prisma.TransactionIsolationLevel.<수준> 을 지정해야 합니다.
 - 재고는 stock: { decrement: quantity } 로 줄여야 합니다.
+- 재고 차감은 tx.product.updateMany(...) 로 해야 합니다.
+- updateMany 의 where 에 stock: { gte: quantity } 조건을 걸어야 합니다.
+- count 가 0 이면 throw 로 에러를 던져 롤백해야 합니다.
 - MySQL(InnoDB) 의 기본 격리 수준을 // 주석으로 적어야 합니다.`
     },
     {
@@ -234,13 +314,17 @@ const prisma = new PrismaClient({ log: ['query'] })
 export async function order(productId: number, quantity: number) {
   return prisma.$transaction(
     async (tx) => {
-      const created = await tx.order.create({ data: { productId, quantity } })
-      // UPDATE Product SET stock = stock - ? WHERE id = ? — DB 가 직접 계산하므로 Lost Update 가 없습니다.
-      await tx.product.update({
-        where: { id: productId },
+      // UPDATE Product SET stock = stock - ? WHERE id = ? AND stock >= ?
+      // 확인과 차감이 한 문장이라 동시 주문에서도 재고가 음수가 되지 않습니다.
+      const { count } = await tx.product.updateMany({
+        where: { id: productId, stock: { gte: quantity } },
         data: { stock: { decrement: quantity } }
       })
-      return created
+      if (count === 0) {
+        // 콜백에서 throw → $transaction 전체가 ROLLBACK 됩니다.
+        throw new Error('재고가 부족합니다')
+      }
+      return tx.order.create({ data: { productId, quantity } })
     },
     { isolationLevel: Prisma.TransactionIsolationLevel.RepeatableRead }
   )

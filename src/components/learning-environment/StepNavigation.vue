@@ -246,7 +246,7 @@ const weeks = computed(() => {
       titleKey = `week-${level + 9}`
     }
 
-    const title = weekTitlesMap[titleKey] || `${idx + 1}주차`
+    const title = activeCurriculum.groupTitles?.[idx] || weekTitlesMap[titleKey] || `${idx + 1}주차`
 
     result.push({
       weekNum: idx + 1,

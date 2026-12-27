@@ -21,6 +21,7 @@ const userProgress = ref<UserProgress>({
   currentSteps: {
     sql: 'week-2-4',
     backend: 'week-2-1',
+    focus8: 'week-2-1',
     regex: 'week-5-1',
     algorithm: 'week-6-1',
     nextjs: 'week-7-1',
@@ -43,6 +44,7 @@ function sanitizeProgress(input: Partial<UserProgress>): UserProgress {
   const defaultCurrentSteps: Record<string, string> = {
     sql: 'week-2-4',
     backend: 'week-2-1',
+    focus8: 'week-2-1',
     regex: 'week-5-1',
     algorithm: 'week-6-1',
     nextjs: 'week-7-1',

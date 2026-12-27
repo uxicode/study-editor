@@ -86,6 +86,7 @@ import { week_4_7_p1 } from './steps/week-4-7-p1'
 import { week_4_7_p2 } from './steps/week-4-7-p2'
 import { week_4_7_p3 } from './steps/week-4-7-p3'
 import { week_4_8 } from './steps/week-4-8'
+import { week_4_9 } from './steps/week-4-9'
 import { week_4_final } from './steps/week-4-final'
 import { week_4_final_p1 } from './steps/week-4-final-p1'
 import { week_4_final_p2 } from './steps/week-4-final-p2'
@@ -191,7 +192,7 @@ import { week_12_7 } from './steps/week-12-7'
 import { week_12_8 } from './steps/week-12-8'
 import { week_12_final } from './steps/week-12-final'
 
-export type CurriculumType = 'sql' | 'backend' | 'regex' | 'algorithm' | 'nextjs' | 'interview'
+export type CurriculumType = 'sql' | 'backend' | 'focus8' | 'regex' | 'algorithm' | 'nextjs' | 'interview'
 
 export interface Curriculum {
   id: CurriculumType
@@ -200,6 +201,8 @@ export interface Curriculum {
   description: string
   steps: CurriculumStep[]
   levelCounts: Record<number, number>
+  /** 메뉴에 보여 줄 묶음 제목 (levelCounts 순서). 없으면 기존 주차명 규칙을 쓴다 */
+  groupTitles?: string[]
 }
 
 /**
@@ -288,9 +291,9 @@ export const CURRICULUMS: Curriculum[] = [
       week_4_6, week_4_6_p1, week_4_6_p2, week_4_6_p3,
       week_4_7, week_4_7_p1, week_4_7_p2, week_4_7_p3,
       week_4_final, week_4_final_p1, week_4_final_p2, week_4_final_p3,
-      week_4_8
+      week_4_8, week_4_9
     ],
-    levelCounts: { 1: 28, 2: 24, 3: 33 }
+    levelCounts: { 1: 28, 2: 24, 3: 34 }
   },
   {
     id: 'regex',
@@ -351,10 +354,68 @@ export const CURRICULUMS: Curriculum[] = [
   }
 ]
 
-/** 전체 스텝 (중복 제거). 'sql' 루트는 백엔드 코어 스텝을 재사용하므로 id 기준으로 한 번만 넣는다 */
+/**
+ * 다른 코스의 스텝을 id 로 다시 묶은 루트.
+ * 스텝을 복사하지 않고 같은 객체를 가리키므로, 스텝 id 로 저장되는 완료 기록도 그대로 공유된다.
+ */
+interface RouteDefinition {
+  id: CurriculumType
+  title: string
+  icon: string
+  description: string
+  groups: { title: string; stepIds: string[] }[]
+}
+
+/** 루트 정의의 id 를 실제 스텝으로 바꾼다. 없는 id 가 있으면 앱이 뜰 때 바로 알 수 있도록 예외를 던진다 */
+export function buildRoute(route: RouteDefinition, steps: readonly CurriculumStep[]): Curriculum {
+  const byId = new Map(steps.map((step) => [step.id, step] as const))
+  const resolve = (id: string): CurriculumStep => {
+    const step = byId.get(id)
+    if (!step) throw new Error(`[${route.id}] 존재하지 않는 스텝 id 입니다: ${id}`)
+    return step
+  }
+
+  return {
+    id: route.id,
+    title: route.title,
+    icon: route.icon,
+    description: route.description,
+    steps: route.groups.flatMap((group) => group.stepIds.map(resolve)),
+    levelCounts: Object.fromEntries(route.groups.map((group, i) => [i + 1, group.stepIds.length])),
+    groupTitles: route.groups.map((group) => group.title)
+  }
+}
+
+export const FOCUS_8_WEEK_ROUTE: RouteDefinition = {
+  id: 'focus8',
+  title: '8주 집중루트',
+  icon: '📅',
+  description: '저장 API → 중복 방지 → 트랜잭션 → 이력 조회를 2주씩 묶은 8주 과정. 백엔드 코어 스텝을 그대로 쓰므로 완료 기록이 공유됩니다.',
+  groups: [
+    {
+      title: '1~2주 · 저장 API',
+      stepIds: ['week-2-1', 'week-2-2', 'week-2-3', 'week-2-4', 'week-2-6', 'week-3-1', 'week-3-2', 'week-3-3', 'week-3-final']
+    },
+    { title: '3~4주 · 중복 방지', stepIds: ['week-3-3-p3', 'week-4-2-p1', 'week-4-9'] },
+    { title: '5~6주 · 트랜잭션', stepIds: ['week-4-1', 'week-4-8'] },
+    { title: '7~8주 · 이력 조회', stepIds: ['week-4-2', 'week-4-4', 'week-4-5', 'week-4-6'] }
+  ]
+}
+
+/** 다른 코스를 다시 묶은 루트 (전체 스텝 목록을 만들 때는 원본 코스만 센다) */
+const REBUNDLED_CURRICULUM_IDS: ReadonlySet<CurriculumType> = new Set(['sql', 'focus8'])
+
+// 백엔드 코어 바로 다음에 보여 준다
+CURRICULUMS.splice(
+  CURRICULUMS.findIndex((c) => c.id === 'backend') + 1,
+  0,
+  buildRoute(FOCUS_8_WEEK_ROUTE, CURRICULUMS.filter((c) => !REBUNDLED_CURRICULUM_IDS.has(c.id)).flatMap((c) => c.steps))
+)
+
+/** 전체 스텝 (중복 제거). 'sql' · 'focus8' 루트는 다른 코스의 스텝을 재사용하므로 id 기준으로 한 번만 넣는다 */
 export const CURRICULUM_STEPS: CurriculumStep[] = Array.from(
   new Map(
-    CURRICULUMS.filter((c) => c.id !== 'sql')
+    CURRICULUMS.filter((c) => !REBUNDLED_CURRICULUM_IDS.has(c.id))
       .flatMap((c) => c.steps)
       .map((step) => [step.id, step] as const)
   ).values()
@@ -366,7 +427,7 @@ export const CURRICULUM_STEPS: CurriculumStep[] = Array.from(
 export const LEVEL_STEP_COUNTS = {
   1: 28,
   2: 24,
-  3: 33,
+  3: 34,
   5: 21,  // regex 18 + 데이터처리 3
   6: 16,
   7: 6,

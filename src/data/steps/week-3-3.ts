@@ -59,7 +59,7 @@ const prisma = new PrismaClient({ log: ['query'] })
 \`\`\`
 
 1. \`npx prisma db push\` 로 스키마를 반영한 뒤 \`npx tsx server.ts\` 로 실행하세요.
-2. 콘솔에 찍힌 \`INSERT\` / \`SELECT\` / \`UPDATE\` / \`DELETE\` 를 \`mysql\` 클라이언트에서 \`SELECT * FROM User;\` 로 교차 확인하세요.
+2. 콘솔에 찍힌 \`INSERT\` / \`SELECT\` / \`UPDATE\` / \`DELETE\` 를 Workbench 에서 \`SELECT * FROM User;\` 로 교차 확인하세요.
 3. 같은 \`email\` 로 \`create\` 를 두 번 실행하면 \`P2002\` (UNIQUE 위반) 입니다.
 4. 없는 \`id\` 로 \`update\` / \`delete\` 하면 \`P2025\` 입니다. \`try / catch\` 로 이 코드를 구분해 처리해 보세요.
     `.trim()

@@ -8,7 +8,7 @@ export type { SqlScriptFile } from './engine'
 
 export type SqlGradeResult =
   | { available: false }
-  | { available: true; errors: string[] }
+  | { available: true; errors: string[]; notices: string[] }
 
 function formatExecutionError(error: SqlExecutionError): string {
   const preview = error.sql.replace(/\s+/g, ' ').slice(0, 80)
@@ -68,7 +68,7 @@ export async function gradeSql(spec: StepSqlSpec, files: SqlScriptFile[]): Promi
 
     const run = session.runFiles(files)
     if (run.error) {
-      return { available: true, errors: [formatExecutionError(run.error)] }
+      return { available: true, errors: [formatExecutionError(run.error)], notices: run.notices }
     }
 
     const errors: string[] = []
@@ -92,11 +92,12 @@ export async function gradeSql(spec: StepSqlSpec, files: SqlScriptFile[]): Promi
       if (!evaluateSqlCheck(session, check)) errors.push(check.message)
     }
 
-    return { available: true, errors }
+    return { available: true, errors, notices: run.notices }
   } catch (error) {
     return {
       available: true,
-      errors: [`SQL 채점 중 오류가 발생했습니다: ${error instanceof Error ? error.message : String(error)}`]
+      errors: [`SQL 채점 중 오류가 발생했습니다: ${error instanceof Error ? error.message : String(error)}`],
+      notices: []
     }
   } finally {
     session.close()

@@ -50,7 +50,7 @@ export const week_4_1: CurriculumStep = {
 2. 배열 안에는 \`prisma.user.create\` 와 \`prisma.post.create\` 두 가지가 포함되어야 합니다.
     `.trim(),
     expectedOutput: '$transaction 호출 발견',
-    localPractice: `트랜잭션은 **롤백이 실제로 일어나는 것을 봐야** 이해됩니다. 먼저 \`mysql\` 클라이언트에서 직접 해보세요.
+    localPractice: `트랜잭션은 **롤백이 실제로 일어나는 것을 봐야** 이해됩니다. 먼저 Workbench 에서 직접 해보세요.
 
 \`\`\`sql
 SELECT @@autocommit;           -- 1 (문장마다 자동 커밋)
@@ -61,7 +61,7 @@ ROLLBACK;
 SELECT * FROM users;           -- 사라짐
 \`\`\`
 
-**두 세션 비교** — 터미널 두 개로 각각 접속하세요.
+**두 세션 비교** — Workbench 에서 접속을 **두 번** 열어 세션 A, B 를 만드세요. (위 준비 안내의 "4. 세션 두 개 만들기")
 
 1. 세션 A: \`START TRANSACTION;\` 후 \`INSERT\` (아직 \`COMMIT\` 하지 않음)
 2. 세션 B: \`SELECT * FROM users;\` → A 의 행이 **보이지 않습니다**
