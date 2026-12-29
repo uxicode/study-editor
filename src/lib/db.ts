@@ -1,5 +1,8 @@
 import Dexie, { type EntityTable } from 'dexie'
 
+/**
+ * 사용자 정보
+ */
 export interface UserEntity {
   id: string
   email: string
@@ -7,6 +10,9 @@ export interface UserEntity {
   createdAt: string
 }
 
+/**
+ * 세션 정보
+ */
 export interface SessionEntity {
   id: string
   userId: string
@@ -14,6 +20,9 @@ export interface SessionEntity {
   createdAt: string
 }
 
+/**
+ * 사용자 진도 정보
+ */
 export interface UserProgressEntity {
   userId: string
   completedSteps: string[]
@@ -24,6 +33,9 @@ export interface UserProgressEntity {
   updatedAt: string
 }
 
+/**
+ * 학습 편집기 데이터베이스
+ */
 class StudyEditorDB extends Dexie {
   users!: EntityTable<UserEntity, 'id'>
   sessions!: EntityTable<SessionEntity, 'id'>

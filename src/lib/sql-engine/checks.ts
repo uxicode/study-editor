@@ -25,11 +25,18 @@ function unquote(value: unknown): string {
   return String(value ?? '').replace(/^\((.*)\)$/, '$1').replace(/^['"`](.*)['"`]$/, '$1').trim()
 }
 
+/**
+ * PRAGMA 명령어 실행 결과를 행 배열로 변환한다.
+ */
 function pragmaRows(session: SqlSession, pragma: string, table: string): Record<string, SqlValue>[] {
   const { columns, rows } = session.execute(`PRAGMA ${pragma}("${table.replace(/"/g, '')}")`)
+  // 컬럼 이름과 값을 매핑하여 행 배열로 변환한다. e.g. [{ name: 'id', value: 1 }, { name: 'name', value: 'John' }]
   return rows.map((row) => Object.fromEntries(columns.map((name, i) => [name, row[i]])))
 }
 
+/**
+ * 실제 행과 기대 행이 동일한지 확인한다.
+ */
 function rowsEqual(actual: SqlValue[][], expected: SqlValue[][]): boolean {
   return JSON.stringify(actual) === JSON.stringify(expected)
 }
@@ -41,11 +48,17 @@ function rowsCovered(actual: SqlValue[][], expected: SqlValue[][]): boolean {
   if (actual.length !== expected.length) return false
 
   const remaining = [...actual]
+  // 기대 행마다 그 값들을 모두 포함하는 결과 행이 하나씩 대응되어야 한다 (행 개수 동일, 컬럼 순서·추가 컬럼 무시).
   return expected.every((expectedRow) => {
+    // 기대 행의 값들을 하나씩 비교하여 실제 행에서 찾는다.
     const matchIndex = remaining.findIndex((row) => {
+      // row 는 실제 행의 값들을 가지고 있다.
       const cells = [...row]
+      // expectedRow 는 기대 행의 값들을 가지고 있다. 실제 행의 값들과 비교하여 하나씩 비교한다.
       return expectedRow.every((value) => {
+        // cell 은 실제 행의 값들을 가지고 있다. value 는 기대 행의 값들을 가지고 있다. 비교하여 하나씩 비교한다.
         const at = cells.findIndex((cell) => cell === value)
+        // 찾지 못하면 false 를 반환한다.
         if (at === -1) return false
         cells.splice(at, 1)
         return true
@@ -59,6 +72,7 @@ function rowsCovered(actual: SqlValue[][], expected: SqlValue[][]): boolean {
 
 function containsText(rows: SqlValue[][], text: string): boolean {
   const needle = text.toLowerCase()
+  // 행 배열의 각 행에서 값을 하나씩 비교하여 포함하는 것이 하나라도 있는지 확인한다.
   return rows.some((row) => row.some((cell) => String(cell ?? '').toLowerCase().includes(needle)))
 }
 
