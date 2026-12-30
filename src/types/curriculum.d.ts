@@ -30,14 +30,14 @@ export interface StepContent {
   /** 선택 실습: 로컬 MySQL 에서 같은 내용을 직접 실행해 보는 가이드 (채점 대상 아님) */
   localPractice?: string
   /** 로컬 실습 종류. 'node' 면 MySQL · Workbench 안내 없이 "내 컴퓨터에서 직접 해보기" 로 보여 준다 (기본 'mysql') */
-  localPracticeKind?: 'mysql' | 'node'
+  localPracticeKind?: 'mysql' | 'node' | 'github'
 }
 
 export interface FileTemplate {
   name: string
   path: string
   content: string
-  language: 'javascript' | 'typescript' | 'prisma' | 'json' | 'sql' | 'markdown'
+  language: 'javascript' | 'typescript' | 'prisma' | 'json' | 'sql' | 'markdown' | 'yaml' | 'dockerfile' | 'plaintext'
   readonly?: boolean
 }
 
@@ -50,7 +50,49 @@ export interface StepValidator {
   functionTests?: FunctionTest[]
   /** 테스트 작성 스텝: 학습자 테스트를 정답 구현과 돌연변이에 실제로 돌려 검증 */
   testSuite?: TestSuiteSpec
+  /** CI/CD 스텝: 워크플로 YAML · Dockerfile 을 시나리오별로 시뮬레이션해 검증 */
+  workflow?: WorkflowSpec
 }
+
+type WfSim = typeof import('@/lib/workflow-sim')
+
+/** 시나리오에서 기대하는 실행 결과 */
+export interface WorkflowExpect {
+  triggered?: boolean
+  jobs?: Record<string, import('@/lib/workflow-sim').JobStatus | { status: import('@/lib/workflow-sim').JobStatus; instances?: number }>
+}
+
+/** Dockerfile 시나리오에서 기대하는 캐시 결과. instruction 은 이 문자열로 시작하는 명령 줄, null 이면 전부 캐시 */
+export interface DockerExpect {
+  rebuildFrom: { stage?: string; instruction: string } | null
+}
+
+export interface WorkflowRule {
+  message: string
+  check: (wf: import('@/lib/workflow-sim').ParsedWorkflow) => boolean
+}
+
+export interface DockerRule {
+  message: string
+  /** context.dockerignore: 채점에 쓴 .dockerignore 내용 (spec 값 또는 에디터 파일) */
+  check: (df: ReturnType<WfSim['parseDockerfile']>, context: { dockerignore?: string }) => boolean
+}
+
+export type WorkflowSpec =
+  | {
+      kind: 'workflow'
+      file: string
+      scenarios: { scenario: import('@/lib/workflow-sim').WorkflowScenario; expect: WorkflowExpect }[]
+      rules?: WorkflowRule[]
+    }
+  | {
+      kind: 'dockerfile'
+      file: string
+      /** 채점에 쓰는 .dockerignore 내용 (없으면 files 에서 .dockerignore 를 찾는다) */
+      dockerignore?: string
+      scenarios: { scenario: import('@/lib/workflow-sim').DockerScenario; expect: DockerExpect }[]
+      rules?: DockerRule[]
+    }
 
 /** 버그를 심은 구현 (정답에서 바꿀 모듈만 담는다) */
 export interface TestMutant {

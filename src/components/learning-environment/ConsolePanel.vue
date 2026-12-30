@@ -152,6 +152,21 @@
             </template>
           </div>
 
+          <div v-if="workflowRows.length" class="function-test-results">
+            <h4>🔀 실행 계획 (시나리오별)</h4>
+            <div
+              v-for="(row, idx) in workflowRows"
+              :key="`w-${idx}`"
+              :class="['function-test-item', row.passed ? 'passed' : 'failed']"
+            >
+              <span class="test-status">{{ row.passed ? '✓' : '✗' }}</span>
+              <div class="test-details">
+                <div class="test-description">{{ row.name }}</div>
+                <div v-for="(line, lineIdx) in row.lines" :key="lineIdx" class="test-call">{{ line }}</div>
+              </div>
+            </div>
+          </div>
+
           <div v-if="validationResult.notices?.length" class="notice-list">
             <div v-for="(notice, idx) in validationResult.notices" :key="idx" class="notice-item">
               ℹ️ {{ notice }}
@@ -270,7 +285,39 @@ interface Props {
 
 const props = defineProps<Props>()
 
+const JOB_ICON: Record<JobStatus, string> = { success: '✓', failure: '✗', skipped: '⏭', waiting: '⏸' }
+
+/** CI/CD 스텝의 시나리오별 실행 계획을 화면에 보여 줄 줄 목록으로 바꾼다 */
+const workflowRows = computed(() => {
+  const report = props.validationResult?.workflowReport
+  if (!report) return []
+  return report.scenarios.map((scenario) => {
+    if (report.kind === 'dockerfile') {
+      const result = scenario.result as DockerCacheResult
+      const lines = result.stages.map((stage) => {
+        const label = result.stages.length > 1 ? `단계 ${stage.stage}: ` : ''
+        if (stage.rebuildFrom === null) return `${label}모두 캐시`
+        return `${label}다시 빌드: ${stage.rebuildFrom}번째 줄 (${stage.rebuildInstruction ?? ''}) 부터`
+      })
+      return { name: scenario.name, passed: scenario.passed, lines }
+    }
+    const result = scenario.result as SimulationResult
+    if (!result.triggered) {
+      return { name: scenario.name, passed: scenario.passed, lines: [`실행 안 됨 — ${result.reason}`] }
+    }
+    const lines = [...result.jobs]
+      .sort((a, b) => a.stage - b.stage)
+      .map((job) => {
+        const instances = job.instances > 1 ? ` · ×${job.instances}` : ''
+        const reason = job.reason ? ` — ${job.reason}` : ''
+        return `${JOB_ICON[job.status]} ${job.id} (단계 ${job.stage}${instances}) ${STATUS_LABEL[job.status]}${reason}`
+      })
+    return { name: scenario.name, passed: scenario.passed, lines: [...lines, ...result.errors] }
+  })
+})
+
 import { useCurriculum } from '@/composables/use-curriculum'
+import { STATUS_LABEL, type JobStatus, type SimulationResult, type DockerCacheResult } from '@/lib/workflow-sim'
 const { activeCurriculumId } = useCurriculum()
 
 const activeTab = ref<'output' | 'console' | 'validation' | 'database'>('output')

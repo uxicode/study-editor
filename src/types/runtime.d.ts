@@ -36,6 +36,8 @@ export interface ValidationResult {
   notices?: string[]
   /** 테스트 작성 스텝의 실행 결과 (정답 코드 기준 테스트 · 잡은/놓친 버그) */
   testSuiteReport?: import('@/lib/test-runner').TestSuiteReport
+  /** CI/CD 스텝의 시나리오별 실행 계획 */
+  workflowReport?: import('@/lib/workflow-sim/grade').WorkflowReport
   nextStep?: string
   functionTestResults?: FunctionTestResult[]
 }

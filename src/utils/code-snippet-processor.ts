@@ -92,7 +92,21 @@ function findFileMarkers(codeSnippet: string, editorFilePaths: string[]): FileMa
     }
   }
 
+  // YAML · Dockerfile · .dockerignore 는 `#` 이 주석이라 `# 경로` 헤더를 쓴다 (에디터에 있는 경로만 인정)
+  const hashHeaderPattern = /^[ \t]*#[ \t]*([\w./\-[\]]+)[ \t]*\n/gm
+  for (const match of codeSnippet.matchAll(hashHeaderPattern)) {
+    if (knownFiles.has(match[1]) && isHashCommentFile(match[1])) {
+      markers.push({ fileName: match[1], index: match.index!, length: match[0].length })
+    }
+  }
+
   return markers.sort((a, b) => a.index - b.index)
+}
+
+/** `#` 이 주석인 파일 (YAML · Dockerfile · .dockerignore) */
+function isHashCommentFile(path: string): boolean {
+  const baseName = path.split('/').pop() ?? path
+  return /\.ya?ml$/i.test(baseName) || baseName === 'Dockerfile' || baseName === '.dockerignore'
 }
 
 /**
@@ -119,6 +133,12 @@ export interface CodeSnippetType {
  * 코드 스니펫의 타입과 타겟 파일 결정
  */
 export function detectCodeSnippetType(rawCodeSnippet: string): CodeSnippetType | null {
+  // 첫 줄이 `# .github/workflows/ci.yml` 처럼 `#` 주석 파일의 경로면 그 파일 전체를 바꾼다
+  const hashHeader = rawCodeSnippet.match(/^\s*#\s*([\w./\-[\]]+)\s*(?:\r?\n|$)/)
+  if (hashHeader && isHashCommentFile(hashHeader[1])) {
+    return { targetFile: hashHeader[1], isPartialCode: false }
+  }
+
   // 첫 줄이 `// server.ts` 처럼 대상 파일명만 적힌 주석이면 그 파일을 대상으로 한다
   const headerMatch = rawCodeSnippet.match(/^\s*\/\/\s*([\w./\-[\]]+\.(?:ts|tsx|js|jsx|mjs|cjs|sql|prisma))\s*(?:\r?\n|$)/)
   if (headerMatch) {

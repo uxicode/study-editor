@@ -192,6 +192,9 @@ function handleCloseTab(fileName: string) {
 }
 
 function getLanguageFromFileName(fileName: string): string {
+  const baseName = fileName.split('/').pop() ?? fileName
+  if (baseName === 'Dockerfile') return 'dockerfile'
+  if (baseName === '.dockerignore') return 'plaintext'
   const ext = fileName.split('.').pop()?.toLowerCase()
   
   const languageMap: Record<string, string> = {
@@ -202,7 +205,9 @@ function getLanguageFromFileName(fileName: string): string {
     prisma: 'prisma',
     json: 'json',
     sql: 'sql',
-    md: 'markdown'
+    md: 'markdown',
+    yml: 'yaml',
+    yaml: 'yaml'
   }
 
   return languageMap[ext || ''] || 'plaintext'
@@ -219,7 +224,9 @@ function getFileIcon(fileName: string): string {
     prisma: '🔷',
     json: '📋',
     sql: '🗄️',
-    md: '📝'
+    md: '📝',
+    yml: '⚙️',
+    yaml: '⚙️'
   }
 
   return iconMap[ext || ''] || '📄'

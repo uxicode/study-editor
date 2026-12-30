@@ -94,7 +94,7 @@ export function findTargetFile(
   const editableFiles = editorFiles.filter(f => !f.readonly)
 
   // 1. 이름이 일치하는 편집 가능 파일 (읽기 전용 파일은 덮어쓰지 않는다)
-  const exactMatch = editableFiles.find(f => f.name === targetFileName)
+  const exactMatch = editableFiles.find(f => f.path === targetFileName) ?? editableFiles.find(f => f.name === targetFileName)
   if (exactMatch) return exactMatch
 
   // 2. 같은 종류(SQL / Prisma / 스크립트)의 편집 가능 파일
