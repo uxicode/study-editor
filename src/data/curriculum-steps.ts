@@ -26,6 +26,26 @@ import { test_5_2 } from './steps/test-5-2'
 import { test_5_3 } from './steps/test-5-3'
 import { test_5_4 } from './steps/test-5-4'
 import { test_5_final } from './steps/test-5-final'
+import { cicd_1_1 } from './steps/cicd-1-1'
+import { cicd_1_2 } from './steps/cicd-1-2'
+import { cicd_1_3 } from './steps/cicd-1-3'
+import { cicd_1_4 } from './steps/cicd-1-4'
+import { cicd_1_final } from './steps/cicd-1-final'
+import { cicd_2_1 } from './steps/cicd-2-1'
+import { cicd_2_2 } from './steps/cicd-2-2'
+import { cicd_2_3 } from './steps/cicd-2-3'
+import { cicd_2_final } from './steps/cicd-2-final'
+import { cicd_3_1 } from './steps/cicd-3-1'
+import { cicd_3_2 } from './steps/cicd-3-2'
+import { cicd_3_final } from './steps/cicd-3-final'
+import { cicd_4_1 } from './steps/cicd-4-1'
+import { cicd_4_2 } from './steps/cicd-4-2'
+import { cicd_4_3 } from './steps/cicd-4-3'
+import { cicd_4_final } from './steps/cicd-4-final'
+import { cicd_5_1 } from './steps/cicd-5-1'
+import { cicd_5_2 } from './steps/cicd-5-2'
+import { cicd_5_3 } from './steps/cicd-5-3'
+import { cicd_5_final } from './steps/cicd-5-final'
 
 // Week 1 — MySQL DDL · 기본 쿼리
 import { week_2_1 } from './steps/week-2-1'
@@ -219,7 +239,7 @@ import { week_12_7 } from './steps/week-12-7'
 import { week_12_8 } from './steps/week-12-8'
 import { week_12_final } from './steps/week-12-final'
 
-export type CurriculumType = 'sql' | 'backend' | 'focus8' | 'testing' | 'regex' | 'algorithm' | 'nextjs' | 'interview'
+export type CurriculumType = 'sql' | 'backend' | 'focus8' | 'testing' | 'cicd' | 'regex' | 'algorithm' | 'nextjs' | 'interview'
 
 export interface Curriculum {
   id: CurriculumType
@@ -459,6 +479,28 @@ CURRICULUMS.splice(CURRICULUMS.findIndex((c) => c.id === 'focus8') + 1, 0, {
   ],
   levelCounts: { 1: 6, 2: 7, 3: 4, 4: 5, 5: 5 },
   groupTitles: ['1 · 기초: 단위 테스트', '2 · 중급: 테스트 더블과 비동기', '3 · API 테스트 (Fastify)', '4 · DB 테스트 (Prisma + 로컬 MySQL)', '5 · 고급: 테스트 전략']
+})
+
+// CI/CD 익히기: 테스트 코드 익히기 바로 다음
+CURRICULUMS.splice(CURRICULUMS.findIndex((c) => c.id === 'testing') + 1, 0, {
+  id: 'cicd',
+  title: 'CI/CD 익히기',
+  icon: '🚀',
+  description: 'GitHub Actions 로 테스트 · 빌드 자동화(CI) → GitHub Pages · Docker 이미지 · 환경별 승인 배포(CD). 내가 쓴 워크플로가 상황별로 어떻게 실행될지 계산해서 채점합니다.',
+  steps: [
+    // 1 · CI 기초
+    cicd_1_1, cicd_1_2, cicd_1_3, cicd_1_4, cicd_1_final,
+    // 2 · CI 심화
+    cicd_2_1, cicd_2_2, cicd_2_3, cicd_2_final,
+    // 3 · CD: GitHub Pages
+    cicd_3_1, cicd_3_2, cicd_3_final,
+    // 4 · CD: Docker 이미지
+    cicd_4_1, cicd_4_2, cicd_4_3, cicd_4_final,
+    // 5 · CD: 환경과 승인
+    cicd_5_1, cicd_5_2, cicd_5_3, cicd_5_final
+  ],
+  levelCounts: { 1: 5, 2: 4, 3: 3, 4: 4, 5: 4 },
+  groupTitles: ['1 · CI 기초', '2 · CI 심화', '3 · CD: GitHub Pages', '4 · CD: Docker 이미지', '5 · CD: 환경과 승인']
 })
 
 /** 전체 스텝 (중복 제거). 'sql' · 'focus8' 루트는 다른 코스의 스텝을 재사용하므로 id 기준으로 한 번만 넣는다 */

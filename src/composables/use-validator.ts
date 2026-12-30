@@ -7,6 +7,7 @@ import { runFunctionTests } from '@/utils/function-test-runner'
 import { SQL_STEP_SPECS } from '@/data/sql-checks'
 import { gradeSql } from '@/lib/sql-engine'
 import { gradeTestSuite, type TestSuiteReport } from '@/lib/test-runner'
+import { gradeWorkflow, type WorkflowReport } from '@/lib/workflow-sim/grade'
 import type { StaticCheck } from '@/types/curriculum'
 import type { StepSqlSpec } from '@/types/sql-check'
 
@@ -106,6 +107,14 @@ export function useValidator() {
       errors.push(...grade.errors.map(message => ({ type: 'dynamic' as const, message })))
     }
 
+    // CI/CD 스텝: 워크플로 · Dockerfile 을 시나리오별로 시뮬레이션해 검증
+    let workflowReport: WorkflowReport | undefined
+    if (step.validator.workflow) {
+      const grade = gradeWorkflow(step.validator.workflow, files)
+      workflowReport = grade.report
+      errors.push(...grade.errors.map(message => ({ type: 'dynamic' as const, message })))
+    }
+
     // 함수 테스트 (Mock Runtime 포함 — 실제 함수 호출로 검증)
     const functionTestResults = step.validator.functionTests?.length
       ? runFunctionTests(files, step.validator.functionTests)
@@ -175,6 +184,7 @@ export function useValidator() {
       hints,
       notices: sqlResult?.available && sqlResult.notices.length > 0 ? sqlResult.notices : undefined,
       testSuiteReport,
+      workflowReport,
       nextStep: passed ? getNextStepId(step.id) : undefined,
       functionTestResults: functionTestResults.length > 0 ? functionTestResults : undefined
     }
