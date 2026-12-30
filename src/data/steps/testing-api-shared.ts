@@ -120,5 +120,5 @@ export const API_LOCAL_PRACTICE = vitestLocalPractice(
   `### 이 앱에서 채점하지 않는 이유
 
 Fastify 는 브라우저에서 실행되지 않아서, 이 묶음은 **코드 모양만 검사**합니다. 테스트가 실제로 통과하는지는 위 명령으로 내 컴퓨터에서 꼭 확인하세요.`,
-  'npm install fastify\nnpm install -D vitest typescript'
+  'npm install fastify\nnpm install -D typescript'
 )

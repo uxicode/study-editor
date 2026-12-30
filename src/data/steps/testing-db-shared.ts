@@ -80,8 +80,9 @@ export const DB_READONLY_FILES: FileTemplate[] = [
 /**
  * 묶음 4 로컬 실습 안내 (로컬 MySQL + Workbench).
  * @param files 이 스텝에서 만들 파일 (공통 파일 외)
+ * @param stepInstall 이 스텝에 더 필요한 설치 명령 (실습 폴더를 이미 만든 사람도 실행)
  */
-export function dbLocalPractice(files: string[], extra = ''): string {
+export function dbLocalPractice(files: string[], extra = '', stepInstall = ''): string {
   const fileList = ['prisma/schema.prisma', 'src/lib/prisma.ts', '.env.test', 'vitest.config.ts', ...files].map((path) => `- \`${path}\``).join('\n')
   return `진짜 MySQL 에 연결해서 테스트를 돌려 봅니다. 위의 Workbench 준비가 끝나 있어야 합니다.
 
@@ -100,14 +101,15 @@ CREATE DATABASE IF NOT EXISTS study_test;
 Cursor · VS Code 의 내장 터미널에서 실행합니다.
 
 \`\`\`bash
-mkdir db-test-practice && cd db-test-practice
+mkdir db-test-practice
+cd db-test-practice
 npm init -y
 npm install @prisma/client@6
 npm install -D prisma@6 vitest dotenv typescript
 \`\`\`
 
 (이 코스의 스키마는 Prisma 6 문법입니다. 7 버전은 \`url\` 설정 위치가 달라서 그대로는 동작하지 않습니다.)
-
+${stepInstall ? `\n**이 스텝에 필요한 패키지 설치** — 폴더를 이미 만들었어도 한 번 실행합니다.\n\n\`\`\`bash\n${stepInstall}\n\`\`\`\n` : ''}
 ### 3. 파일 만들기
 
 에디터에 있는 파일을 같은 경로로 만듭니다. \`.env.test\` 의 \`내비밀번호\` 는 내 root 비밀번호로 바꿉니다.
@@ -116,13 +118,13 @@ ${fileList}
 
 ### 4. 테스트 DB 에 테이블 만들기
 
-\`.env.test\` 의 주소를 직접 넣어 실행합니다. (Prisma 명령은 \`.env\` 만 자동으로 읽기 때문입니다)
+Prisma 명령은 \`.env\` 만 자동으로 읽습니다. 그래서 Node 의 \`--env-file\` 로 \`.env.test\` 를 읽게 해서 실행합니다. Windows · macOS 모두 같은 명령입니다. (Node 20.6 이상)
 
 \`\`\`bash
-DATABASE_URL="mysql://root:내비밀번호@127.0.0.1:3306/study_test" npx prisma db push
+node "--env-file=.env.test" node_modules/prisma/build/index.js db push
 \`\`\`
 
-Workbench 에서 \`study_test\` 를 펼치면 Tables 아래에 \`User\` · \`Post\` · \`Product\` · \`Order\` 가 생겨 있습니다.
+출력의 \`database "study_test"\` 로 테스트 DB 에 연결됐는지 확인하세요. Workbench 에서 \`study_test\` 를 펼치면 Tables 아래에 \`User\` · \`Post\` · \`Product\` · \`Order\` 가 생겨 있습니다.
 
 ### 5. 실행
 

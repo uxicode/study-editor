@@ -5,20 +5,23 @@
 /**
  * Node 로 직접 돌려 보는 로컬 실습 안내 (MySQL 불필요).
  * @param files 만들 파일 경로. 첫 번째가 구현, 마지막이 테스트 파일이라고 가정한다.
- * @param install 1단계에서 실행할 설치 명령
+ * @param stepInstall 이 스텝에 더 필요한 설치 명령. 실습 폴더를 이미 만든 사람도 실행하도록 따로 안내한다
  */
-export function vitestLocalPractice(files: string[], extra = '', install = 'npm install -D vitest'): string {
+export function vitestLocalPractice(files: string[], extra = '', stepInstall = ''): string {
   const fileList = files.map((path) => `- \`${path}\``).join('\n')
   return `앱 채점과 진짜 Vitest 결과가 같은지 내 컴퓨터에서 확인해 봅니다. 명령은 Cursor · VS Code 의 **내장 터미널**에서 실행합니다.
 
 ### 1. 처음 한 번만: 실습 폴더 만들기
 
 \`\`\`bash
-mkdir vitest-practice && cd vitest-practice
+mkdir vitest-practice
+cd vitest-practice
 npm init -y
-${install}
+npm install -D vitest
 \`\`\`
 
+이미 만들었다면 건너뛰고, 터미널이 \`vitest-practice\` 폴더에 있는지만 확인하세요.
+${stepInstall ? `\n**이 묶음에 필요한 패키지 설치** — 폴더를 이미 만들었어도 한 번 실행합니다.\n\n\`\`\`bash\n${stepInstall}\n\`\`\`\n` : ''}
 ### 2. 파일 만들기
 
 에디터에 있는 파일을 같은 경로로 만들고 내용을 그대로 붙여 넣습니다.

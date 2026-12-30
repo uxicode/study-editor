@@ -20,6 +20,8 @@ export interface TimerControl {
  */
 export function attachFakeTimers(runtime: TestRuntime, systemTime?: string): TimerControl {
   const timers = FakeTimers.withGlobal(globalThis)
+  // 가짜 시계를 걸기 전의 진짜 시각 함수
+  const realNow = Date.now.bind(Date)
   /** 실행 전체에 걸린 Date 시계 (systemTime 입력) */
   let runClock: InstalledClock | null = null
   /** 테스트 안에서 vi.useFakeTimers 또는 vi.setSystemTime 으로 건 시계 */
@@ -109,10 +111,7 @@ export function attachFakeTimers(runtime: TestRuntime, systemTime?: string): Tim
       else installTestClock(false, { now })
       return runtime.vi
     },
-    getRealSystemTime: () => {
-      const RealDate = (testClock ?? runClock) ? (timers as unknown as { Date: DateConstructor }).Date : Date
-      return RealDate.now()
-    }
+    getRealSystemTime: realNow
   })
 
   // 테스트 안에서 건 가짜 시계가 다음 테스트로 새지 않게 테스트마다 되돌린다

@@ -149,6 +149,67 @@ test('fake', async () => {
     })
 })
 
+describe('끝나지 않는 코드 · 처리되지 않은 에러', () => {
+  const quick = (body: string, extra = {}) =>
+    runTests({ testSource: HEADER + body, testPath: 'src/x.test.ts', modules: {}, perTestTimeoutMs: 30, ...extra })
+  const NEVER = '() => new Promise(() => {})'
+
+  it('await 하지 않은 resolves 가 끝나지 않아도 그 테스트만 시간 초과로 실패한다', async () => {
+    const { tests } = await quick(`test('멈춤', () => { expect(new Promise(() => {})).resolves.toBe(1) })\ntest('다음', () => {})`)
+    expect(tests.map((t) => [t.name, t.passed])).toEqual([['멈춤', false], ['다음', true]])
+    expect(tests[0].error).toContain('시간 제한(30ms)')
+  })
+
+  it.each(['beforeEach', 'afterEach', 'beforeAll'])('%s 가 끝나지 않으면 시간 초과로 실패한다', async (hook) => {
+    const { tests } = await quick(`${hook}(${NEVER})\ntest('t', () => {})`)
+    expect(tests).toHaveLength(1)
+    expect(tests[0].error).toContain('시간 제한(30ms)')
+  })
+
+  it('훅의 두 번째 인자로 시간을 늘릴 수 있다', async () => {
+    const { tests } = await quick(`beforeEach(() => new Promise((r) => setTimeout(r, 60)), 1000)\ntest('t', () => {})`)
+    expect(tests).toEqual([{ name: 't', passed: true }])
+  })
+
+  it('처리되지 않은 프라미스 거부는 실패로 기록하고, 듣기를 그만둔다', async () => {
+    const stop = vi.fn()
+    const result = await runTests({ testSource: HEADER + `test('t', () => {})`, testPath: 'src/x.test.ts', modules: {} }, (onRejection) => {
+      setTimeout(() => onRejection(new Error('zzz')), 0)
+      return stop
+    })
+    expect(result.tests.map((t) => [t.name, t.passed])).toEqual([['t', true], ['처리되지 않은 에러', false]])
+    expect(result.tests[1].error).toContain('zzz')
+    expect(stop).toHaveBeenCalledTimes(1)
+  })
+
+  it('getRealSystemTime 은 가짜 시계 중에도 진짜 시각을 돌려준다', async () => {
+    const body = `test('t', () => { vi.useFakeTimers({ now: 0 }); expect(vi.getRealSystemTime()).toBeGreaterThan(1.7e12) })`
+    for (const extra of [{}, { systemTime: '2030-01-01T00:00:00Z' }]) expect((await quick(body, extra)).tests[0].error).toBeUndefined()
+  })
+})
+
+describe('로컬 실습 안내', () => {
+  const steps = CURRICULUMS.find((c) => c.id === 'testing')!.steps
+  const guide = (id: string) => steps.find((s) => s.id === id)!.content.localPractice!
+
+  it('명령 블록에 Windows 셸에서 안 되는 문법이 없다', () => {
+    for (const step of steps) {
+      for (const [, block] of (step.content.localPractice ?? '').matchAll(/```bash\n([\s\S]*?)```/g)) {
+        expect(block, step.id).not.toMatch(/&&|^[A-Z_]+=/m)
+      }
+    }
+  })
+
+  it('Fastify 설치는 실행 전에, 폴더 만들기와 따로 안내한다', () => {
+    for (const id of ['test-3-1', 'test-3-2', 'test-3-3', 'test-3-4', 'test-4-final']) {
+      const text = guide(id)
+      expect(text, id).toMatch(/이미 만들었어도[^`]*```bash\nnpm install fastify/)
+      expect(text.indexOf('npm install fastify'), id).toBeLessThan(text.indexOf('npx vitest run'))
+    }
+    expect(guide('test-1-1')).not.toContain('fastify')
+  })
+})
+
 describe('정규식 채점이 다른 올바른 표기도 받는다', () => {
   const steps = CURRICULUMS.find((c) => c.id === 'testing')!.steps
   const failures = async (id: string, edit: (answer: string) => string) => {

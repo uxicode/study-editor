@@ -32,6 +32,12 @@ function ensureChai(): void {
 type Fn = (...args: any[]) => unknown
 type Mode = 'run' | 'skip' | 'only'
 
+/** beforeEach 같은 훅. timeout 을 주지 않으면 테스트 하나의 제한 시간과 같다 */
+interface HookDef {
+  fn: Fn
+  timeout?: number
+}
+
 interface TestDef {
   kind: 'test'
   name: string
@@ -45,10 +51,10 @@ interface Suite {
   name: string
   mode: Mode
   children: (Suite | TestDef)[]
-  beforeAll: Fn[]
-  beforeEach: Fn[]
-  afterEach: Fn[]
-  afterAll: Fn[]
+  beforeAll: HookDef[]
+  beforeEach: HookDef[]
+  afterEach: HookDef[]
+  afterAll: HookDef[]
 }
 
 /** @vitest/expect 의 withTest 가 await 되지 않은 resolves/rejects 를 모아 두는 곳 */
@@ -269,8 +275,8 @@ export function createTestRuntime(): TestRuntime {
     }
   }
 
-  const hook = (key: 'beforeAll' | 'beforeEach' | 'afterEach' | 'afterAll') => (fn: Fn) => {
-    current()[key].push(fn)
+  const hook = (key: 'beforeAll' | 'beforeEach' | 'afterEach' | 'afterAll') => (fn: Fn, timeout?: number) => {
+    current()[key].push({ fn, timeout })
   }
 
   // --- vi ---
@@ -357,23 +363,25 @@ export function createTestRuntime(): TestRuntime {
     return suite.children.some((child) => child.mode === 'only' || (child.kind === 'suite' && hasOnly(child)))
   }
 
-  async function callAll(fns: Fn[]): Promise<void> {
-    for (const fn of fns) await fn()
-  }
-
-  /** beforeEach · beforeAll 을 부르고, 돌려준 정리 함수를 cleanupFns 에 모은다 (나중에 거꾸로 부르도록 앞에 넣는다) */
-  async function callSetup(fns: Fn[], cleanupFns: Fn[]): Promise<void> {
-    for (const fn of fns) {
-      const cleanup = await fn()
-      if (typeof cleanup === 'function') cleanupFns.unshift(cleanup as Fn)
-    }
-  }
-
   async function run(options: RunOptions = {}): Promise<TestCaseResult[]> {
     const timeoutMs = options.perTestTimeoutMs ?? 2000
     const random = options.shuffleSeed === undefined ? null : seededRandom(options.shuffleSeed)
     const onlyMode = hasOnly(root)
     const results: TestCaseResult[] = []
+
+    const callHook = ({ fn, timeout }: HookDef) => withTimeout(Promise.resolve().then(() => fn()), timeout ?? timeoutMs)
+
+    async function callAll(hooks: HookDef[]): Promise<void> {
+      for (const hook of hooks) await callHook(hook)
+    }
+
+    /** beforeEach · beforeAll 을 부르고, 돌려준 정리 함수를 setupCleanups 에 모은다 (나중에 거꾸로 부르도록 앞에 넣는다) */
+    async function callSetup(hooks: HookDef[], setupCleanups: HookDef[]): Promise<void> {
+      for (const hook of hooks) {
+        const cleanup = await callHook(hook)
+        if (typeof cleanup === 'function') setupCleanups.unshift({ fn: cleanup as Fn, timeout: hook.timeout })
+      }
+    }
 
     function ordered(children: (Suite | TestDef)[]): (Suite | TestDef)[] {
       if (!random) return children
@@ -397,15 +405,18 @@ export function createTestRuntime(): TestRuntime {
       const { context, recorded } = createTestContext()
       currentTest = context
       expect.setState({ currentTestName: name, assertionCalls: 0, expectedAssertionsNumber: null, isExpectingAssertions: false })
-      const setupCleanups: Fn[] = []
+      const setupCleanups: HookDef[] = []
       let error: unknown
       try {
         for (const suite of parents) await callSetup(suite.beforeEach, setupCleanups)
-        await withTimeout(Promise.resolve().then(() => test.fn()), test.timeout ?? timeoutMs)
-        // await 하지 않은 resolves/rejects 도 끝까지 기다려 실패를 반영한다 (Vitest 2 와 같은 동작)
-        const pending = await Promise.allSettled(recorded)
-        const rejected = pending.find((p): p is PromiseRejectedResult => p.status === 'rejected')
-        if (rejected) throw rejected.reason
+        const body = async () => {
+          await test.fn()
+          // await 하지 않은 resolves/rejects 도 끝까지 기다려 실패를 반영한다 (Vitest 2 와 같은 동작)
+          const pending = await Promise.allSettled(recorded)
+          const rejected = pending.find((p): p is PromiseRejectedResult => p.status === 'rejected')
+          if (rejected) throw rejected.reason
+        }
+        await withTimeout(body(), test.timeout ?? timeoutMs)
         checkAssertionCount()
       } catch (e) {
         error = e
@@ -441,7 +452,7 @@ export function createTestRuntime(): TestRuntime {
       const chain = [...parents, suite]
       const path = suite.name ? [...names, suite.name] : names
 
-      const setupCleanups: Fn[] = []
+      const setupCleanups: HookDef[] = []
       try {
         await callSetup(suite.beforeAll, setupCleanups)
       } catch (e) {

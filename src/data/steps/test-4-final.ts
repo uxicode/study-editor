@@ -102,7 +102,7 @@ export const test_4_final: CurriculumStep = {
 4. \`title\` 이 빈 문자열이면 400 이고 DB 에 글이 0건인지 확인하세요.
     `.trim(),
     expectedOutput: 'inject 응답 + prisma 로 DB 상태를 함께 확인 (201 · 404 · 400)',
-    localPractice: dbLocalPractice(['src/app.ts', 'src/app.test.ts'], '이 스텝은 Fastify 도 필요합니다: `npm install fastify`')
+    localPractice: dbLocalPractice(['src/app.ts', 'src/app.test.ts'], '', 'npm install fastify')
   },
   initialFiles: [
     ...DB_READONLY_FILES,
