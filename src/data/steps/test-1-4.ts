@@ -117,6 +117,7 @@ import { Counter } from './counter'
     }
   ],
   validator: {
+    ignoreComments: true,
     staticChecks: [
       { type: 'includes', target: 'src/counter.test.ts', pattern: 'describe(', message: 'describe 로 테스트를 묶으세요.' },
       { type: 'includes', target: 'src/counter.test.ts', pattern: 'beforeEach(', message: 'beforeEach 에서 테스트마다 새 Counter 를 만드세요.' }

@@ -84,6 +84,7 @@ import { createMemoryPostService } from './post-service'
     }
   ],
   validator: {
+    ignoreComments: true,
     staticChecks: [
       { type: 'regex', target: 'src/app.test.ts', pattern: /headers\s*:\s*\{[^}]*authorization/, message: "headers: { authorization: 'Bearer ...' } 로 토큰을 보내세요." },
       { type: 'regex', target: 'src/app.test.ts', pattern: /toBe\(\s*401\s*\)/, message: '로그인하지 않은 요청은 401 인지 확인하세요.' },

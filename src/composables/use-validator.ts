@@ -2,6 +2,7 @@ import type { CurriculumStep } from '@/types/curriculum'
 import type { RuntimeFile, ExecutionResult, ValidationResult, ValidationError } from '@/types/runtime'
 import { CURRICULUM_STEPS } from '@/data/curriculum-steps'
 import { useCurriculum } from '@/composables/use-curriculum'
+import { stripComments } from '@/utils/strip-comments'
 import { runFunctionTests } from '@/utils/function-test-runner'
 import { SQL_STEP_SPECS } from '@/data/sql-checks'
 import { gradeSql } from '@/lib/sql-engine'
@@ -58,7 +59,9 @@ export function useValidator() {
         continue
       }
 
-      const content = targetFile.content
+      const content = step.validator.ignoreComments
+        ? stripComments(targetFile.content, targetFile.path)
+        : targetFile.content
 
       switch (check.type) {
         case 'includes':

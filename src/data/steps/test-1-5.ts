@@ -104,6 +104,7 @@ import { grade } from './grade'
     }
   ],
   validator: {
+    ignoreComments: true,
     staticChecks: [
       { type: 'regex', target: 'src/grade.test.ts', pattern: /\b(test|it)\.each\s*\(/, message: 'test.each 로 표의 줄마다 테스트를 실행하세요.' }
     ],

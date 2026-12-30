@@ -119,6 +119,7 @@ import { listPublishedPosts } from './feed'
     }
   ],
   validator: {
+    ignoreComments: true,
     staticChecks: [
       {
         type: 'regex',

@@ -94,6 +94,7 @@ import { createMemoryPostService } from './post-service'
     }
   ],
   validator: {
+    ignoreComments: true,
     staticChecks: [
       { type: 'regex', target: 'src/app.test.ts', pattern: /buildApp\s*\(/, message: 'buildApp(...) 으로 테스트용 앱을 만드세요.' },
       {

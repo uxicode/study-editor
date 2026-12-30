@@ -138,6 +138,7 @@ import { isExpired } from './token'
     }
   ],
   validator: {
+    ignoreComments: true,
     staticChecks: [{ type: 'includes', target: 'src/timing.test.ts', pattern: 'vi.useFakeTimers(', message: 'vi.useFakeTimers() 로 가짜 타이머를 켜세요.' }],
     dynamicChecks: [],
     testSuite: {

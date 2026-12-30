@@ -124,6 +124,7 @@ export const test_5_3: CurriculumStep = {
     { name: 'price.test.ts', path: 'src/price.test.ts', language: 'typescript', content: BAD_TESTS }
   ],
   validator: {
+    ignoreComments: true,
     staticChecks: [
       {
         type: 'regex',

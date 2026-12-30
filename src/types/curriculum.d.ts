@@ -42,6 +42,8 @@ export interface FileTemplate {
 }
 
 export interface StepValidator {
+  /** 정적 검사에서 주석 내용을 무시한다 (TODO 안내 문구만으로 통과하지 않게) */
+  ignoreComments?: boolean
   staticChecks: StaticCheck[]
   dynamicChecks: DynamicCheck[]
   /** 알고리즘/함수형 스텝: 사용자 함수를 실제 인자로 호출해 검증 */

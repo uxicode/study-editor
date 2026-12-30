@@ -21,7 +21,7 @@ function answerFiles(step: CurriculumStep): Record<string, string> {
   const files: Record<string, string> = {}
   let current: string | null = null
   for (const line of snippet.split('\n')) {
-    const header = line.match(/^\/\/ (\S+)$/)
+    const header = line.match(/^(?:\/\/|#) (\S+)$/)
     if (header && paths.has(header[1])) {
       current = header[1]
       files[current] = ''

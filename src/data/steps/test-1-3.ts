@@ -102,6 +102,7 @@ import { validatePassword } from './password'
     }
   ],
   validator: {
+    ignoreComments: true,
     staticChecks: [
       { type: 'includes', target: 'src/password.test.ts', pattern: 'toThrow(', message: 'toThrow 로 에러를 던지는지 확인하세요.' }
     ],

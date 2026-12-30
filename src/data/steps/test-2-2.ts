@@ -111,6 +111,7 @@ import { notifyAll, type Member } from './notify'
     }
   ],
   validator: {
+    ignoreComments: true,
     staticChecks: [{ type: 'includes', target: 'src/notify.test.ts', pattern: 'vi.fn(', message: 'send 자리에 vi.fn() 으로 만든 가짜 함수를 넘기세요.' }],
     dynamicChecks: [],
     testSuite: {

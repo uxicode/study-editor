@@ -108,6 +108,7 @@ import { createPost, countPostsByAuthor } from './post-repository'
     }
   ],
   validator: {
+    ignoreComments: true,
     staticChecks: [
       {
         type: 'regex',

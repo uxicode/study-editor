@@ -109,6 +109,7 @@ import { createUser, average, findUser } from './user'
     }
   ],
   validator: {
+    ignoreComments: true,
     staticChecks: [
       { type: 'includes', target: 'src/user.test.ts', pattern: 'toEqual(', message: 'toEqual 로 객체 · 배열의 내용을 비교하세요.' },
       { type: 'includes', target: 'src/user.test.ts', pattern: 'toBeCloseTo(', message: '소수 결과는 toBeCloseTo 로 비교하세요.' },

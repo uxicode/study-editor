@@ -124,6 +124,7 @@ import { createSignupService, type User } from './signup-service'
     }
   ],
   validator: {
+    ignoreComments: true,
     staticChecks: [{ type: 'includes', target: 'src/signup-service.test.ts', pattern: 'vi.fn(', message: '메일 발송은 vi.fn() 으로 만든 가짜 함수로 바꾸세요.' }],
     dynamicChecks: [],
     testSuite: {

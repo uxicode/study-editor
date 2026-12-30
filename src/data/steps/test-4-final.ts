@@ -124,6 +124,7 @@ import { buildApp } from './app'
     }
   ],
   validator: {
+    ignoreComments: true,
     staticChecks: [
       { type: 'regex', target: 'src/app.test.ts', pattern: /app\.inject\(/, message: 'app.inject(...) 로 요청을 보내세요.' },
       {

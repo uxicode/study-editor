@@ -120,6 +120,7 @@ import { prisma } from './lib/prisma'
     }
   ],
   validator: {
+    ignoreComments: true,
     staticChecks: [
       {
         type: 'regex',

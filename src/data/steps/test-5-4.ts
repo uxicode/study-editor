@@ -150,6 +150,7 @@ export default defineConfig({
     }
   ],
   validator: {
+    ignoreComments: true,
     staticChecks: [
       {
         type: 'regex',

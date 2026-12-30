@@ -110,6 +110,7 @@ import { logger } from './logger'
     }
   ],
   validator: {
+    ignoreComments: true,
     staticChecks: [{ type: 'includes', target: 'src/order-service.test.ts', pattern: 'vi.spyOn(', message: 'vi.spyOn(logger, \'info\') 로 로그 호출을 감시하세요.' }],
     dynamicChecks: [],
     testSuite: {

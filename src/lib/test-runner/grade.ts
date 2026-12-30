@@ -96,12 +96,26 @@ export async function gradeTestSuite(
     }
   }
 
+  // 4-2. 돌연변이는 spec.modules 에서 만들었으므로, 학습자 구현으로 채점한 스텝은 spec.modules 에서도 돌려 본다.
+  // 거기서 이미 실패하는 테스트는 돌연변이에서 실패해도 버그를 잡은 것이 아니다.
+  const unreliable = new Set<string>()
+  if (spec.learnerModules?.length) {
+    const reference = await run(spec.modules)
+    if (reference.loadError) {
+      return { errors: [`테스트 파일을 기준 구현으로 실행할 수 없습니다: ${reference.loadError}`], report }
+    }
+    for (const test of reference.tests) if (!test.passed) unreliable.add(test.name)
+  }
+
   // 5. 돌연변이마다 하나 이상 실패해야 버그를 잡은 것
   for (const mutant of spec.mutants) {
     const result = await run({ ...spec.modules, ...mutant.modules })
-    const caught = Boolean(result.loadError) || result.tests.some((test) => !test.passed)
+    const caught = Boolean(result.loadError) || result.tests.some((test) => !test.passed && !unreliable.has(test.name))
     report.mutants.push({ description: mutant.description, caught })
     if (!caught) errors.push(`버그를 못 잡았습니다: ${mutant.description} — 이 버그가 있는 코드에서도 모든 테스트가 통과합니다.`)
+  }
+  if (errors.length > 0 && unreliable.size > 0) {
+    errors.push(`요구사항에 없는 동작을 검사해 채점에서 뺀 테스트가 있습니다: ${[...unreliable].join(', ')}`)
   }
 
   return { errors, report }

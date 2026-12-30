@@ -95,6 +95,7 @@ import { createMemoryPostService } from './post-service'
     }
   ],
   validator: {
+    ignoreComments: true,
     staticChecks: [
       { type: 'regex', target: 'src/app.test.ts', pattern: /method\s*:\s*['"]POST['"]/, message: "method: 'POST' 요청으로 글을 만드세요." },
       { type: 'regex', target: 'src/app.test.ts', pattern: /toBe\(\s*201\s*\)/, message: '생성 성공은 201 인지 확인하세요.' },

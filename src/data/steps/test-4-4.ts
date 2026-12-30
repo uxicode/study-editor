@@ -112,6 +112,7 @@ import { placeOrder } from './order-service'
     }
   ],
   validator: {
+    ignoreComments: true,
     staticChecks: [
       {
         type: 'regex',

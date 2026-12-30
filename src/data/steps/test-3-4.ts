@@ -90,6 +90,7 @@ import { buildApp } from './app'
     }
   ],
   validator: {
+    ignoreComments: true,
     staticChecks: [
       { type: 'regex', target: 'src/app.test.ts', pattern: /buildApp\s*\(\s*\{[^}]*\w+Service\s*[:,}]/, message: 'buildApp({ postService, ... }) 처럼 가짜 서비스를 넣으세요.' },
       { type: 'regex', target: 'src/app.test.ts', pattern: /vi\.fn\(/, message: '서비스 메서드를 vi.fn() 으로 만드세요.' },

@@ -120,6 +120,7 @@ import { sendWelcome } from './mailer'
     }
   ],
   validator: {
+    ignoreComments: true,
     staticChecks: [{ type: 'includes', target: 'src/signup.test.ts', pattern: 'vi.mock(', message: "vi.mock('./mailer', ...) 로 메일 모듈을 가짜로 바꾸세요." }],
     dynamicChecks: [],
     testSuite: {

@@ -190,6 +190,7 @@ jobs:
     }
   ],
   validator: {
+    ignoreComments: true,
     staticChecks: [
       { type: 'regex', target: '.github/workflows/test.yml', pattern: /^\s*services\s*:\s*\n\s+mysql\s*:/m, message: 'services 아래에 mysql 컨테이너를 추가하세요.' },
       { type: 'regex', target: '.github/workflows/test.yml', pattern: /image\s*:\s*mysql:8/, message: 'mysql 컨테이너의 image 는 mysql:8.x 로 정하세요.' },
@@ -222,7 +223,7 @@ jobs:
     {
       level: 3,
       content: '정답 예시입니다.',
-      codeSnippet: `// .github/workflows/test.yml
+      codeSnippet: `# .github/workflows/test.yml
 ${WORKFLOW_ANSWER}`
     }
   ]

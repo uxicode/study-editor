@@ -318,6 +318,19 @@ export function createTestRuntime(): TestRuntime {
       results.push(error === undefined ? { name, passed: true } : { name, passed: false, error: errorMessage(error) })
     }
 
+    /** 실행할 수 없게 된 테스트를 중첩 describe 안쪽까지 모두 실패로 기록한다 */
+    function failAll(children: (Suite | TestDef)[], names: string[], parentOnly: boolean, error: string): void {
+      for (const child of children) {
+        const path = [...names, child.name]
+        if (child.kind === 'test') {
+          results.push({ name: path.join(' > '), passed: false, error })
+          continue
+        }
+        const only = parentOnly || child.mode === 'only'
+        failAll(ordered(child.children).filter((item) => selected(item, only)), path, only, error)
+      }
+    }
+
     async function runSuite(suite: Suite, names: string[], parents: Suite[], parentOnly: boolean): Promise<void> {
       const only = parentOnly || suite.mode === 'only'
       const children = ordered(suite.children).filter((child) => selected(child, only))
@@ -328,9 +341,7 @@ export function createTestRuntime(): TestRuntime {
       try {
         await callAll(suite.beforeAll)
       } catch (e) {
-        for (const child of children) {
-          if (child.kind === 'test') results.push({ name: [...path, child.name].join(' > '), passed: false, error: `beforeAll 실패: ${errorMessage(e)}` })
-        }
+        failAll(children, path, only, `beforeAll 실패: ${errorMessage(e)}`)
         return
       }
       for (const child of children) {
