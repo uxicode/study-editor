@@ -125,13 +125,13 @@ import { prisma } from './lib/prisma'
       {
         type: 'regex',
         target: '.env.test',
-        pattern: /^\s*DATABASE_URL\s*=\s*"?mysql:\/\/[^"\n]*\/study_test"?\s*$/m,
+        pattern: /^\s*DATABASE_URL\s*=\s*["']?mysql:\/\/[^"'\n]*\/study_test["']?\s*$/m,
         message: '.env.test 의 DATABASE_URL 은 /study_test 로 끝나야 합니다.'
       },
       { type: 'regex', target: 'vitest.config.ts', pattern: /\b(env|setupFiles)\s*:/, message: "vitest.config.ts 의 test 에 env: config({ path: '.env.test' }).parsed 를 넣으세요." },
       { type: 'regex', target: 'vitest.config.ts', pattern: /fileParallelism\s*:\s*false/, message: 'fileParallelism: false 로 테스트 파일을 차례로 실행하세요.' },
       { type: 'regex', target: 'src/db.test.ts', pattern: /SELECT\s+DATABASE\(\)/i, message: 'SELECT DATABASE() 로 연결된 DB 이름을 확인하세요.' },
-      { type: 'regex', target: 'src/db.test.ts', pattern: /toBe\(\s*['"]study_test['"]\s*\)/, message: "연결된 DB 가 'study_test' 인지 toBe 로 확인하세요." },
+      { type: 'regex', target: 'src/db.test.ts', pattern: /(?:toBe|toEqual|toStrictEqual)\(\s*['"]study_test['"]\s*\)/, message: "연결된 DB 가 'study_test' 인지 toBe 로 확인하세요." },
       { type: 'regex', target: 'src/db.test.ts', pattern: /afterAll\s*\([\s\S]*?\$disconnect\s*\(/, message: 'afterAll 에서 prisma.$disconnect() 를 부르세요.' }
     ],
     dynamicChecks: []

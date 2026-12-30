@@ -98,9 +98,9 @@ import { createMemoryPostService } from './post-service'
     ignoreComments: true,
     staticChecks: [
       { type: 'regex', target: 'src/app.test.ts', pattern: /method\s*:\s*['"]POST['"]/, message: "method: 'POST' 요청으로 글을 만드세요." },
-      { type: 'regex', target: 'src/app.test.ts', pattern: /toBe\(\s*201\s*\)/, message: '생성 성공은 201 인지 확인하세요.' },
-      { type: 'regex', target: 'src/app.test.ts', pattern: /toBe\(\s*400\s*\)/, message: '잘못된 본문은 400 인지 확인하세요.' },
-      { type: 'regex', target: 'src/app.test.ts', pattern: /toBe\(\s*404\s*\)/, message: '없는 글은 404 인지 확인하세요.' },
+      { type: 'regex', target: 'src/app.test.ts', pattern: /(?:toBe|toEqual|toStrictEqual)\(\s*201\s*\)/, message: '생성 성공은 201 인지 확인하세요.' },
+      { type: 'regex', target: 'src/app.test.ts', pattern: /(?:toBe|toEqual|toStrictEqual)\(\s*400\s*\)/, message: '잘못된 본문은 400 인지 확인하세요.' },
+      { type: 'regex', target: 'src/app.test.ts', pattern: /(?:toBe|toEqual|toStrictEqual)\(\s*404\s*\)/, message: '없는 글은 404 인지 확인하세요.' },
       { type: 'regex', target: 'src/app.test.ts', pattern: /\.json\(\)/, message: 'res.json() 으로 응답 본문을 확인하세요.' }
     ],
     dynamicChecks: []

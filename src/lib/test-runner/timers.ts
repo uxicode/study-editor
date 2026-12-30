@@ -25,6 +25,8 @@ export function attachFakeTimers(runtime: TestRuntime, systemTime?: string): Tim
   /** 테스트 안에서 vi.useFakeTimers 또는 vi.setSystemTime 으로 건 시계 */
   let testClock: InstalledClock | null = null
   let testClockFakesTimers = false
+  /** 파일 맨 위나 beforeAll 에서 건 시계는 테스트가 끝나도 유지한다 */
+  let keepBetweenTests = false
 
   const installRunClock = () => {
     // 이미 걸려 있으면 그대로 둔다 (useRealTimers 를 가짜 타이머 없이 불러도 두 번 설치하지 않게)
@@ -41,10 +43,14 @@ export function attachFakeTimers(runtime: TestRuntime, systemTime?: string): Tim
     testClock = null
     testClockFakesTimers = false
   }
-  const installTestClock = (fakeTimers: boolean, now = Date.now()) => {
+  const installTestClock = (fakeTimers: boolean, config: FakeTimers.FakeTimerInstallOpts = {}) => {
+    const now = config.now ?? Date.now()
+    if (!runtime.isInTest()) keepBetweenTests = true
     uninstallTestClock()
     uninstallRunClock()
-    testClock = timers.install({ now, toFake: fakeTimers ? TO_FAKE : ['Date'] })
+    // 브라우저에는 setImmediate 가 없다. 없는 것을 가짜로 바꾸려 하면 fake-timers 가 에러를 낸다
+    const toFake = (config.toFake ?? (fakeTimers ? TO_FAKE : ['Date'])).filter((name) => name in globalThis)
+    testClock = timers.install({ ...config, toFake, now })
     testClockFakesTimers = fakeTimers
   }
   const requireFakeTimers = (name: string): InstalledClock => {
@@ -55,39 +61,53 @@ export function attachFakeTimers(runtime: TestRuntime, systemTime?: string): Tim
   }
 
   runtime.extendVi({
-    useFakeTimers: () => installTestClock(true),
+    // 시간 제어 함수는 Vitest 처럼 vi 를 돌려줘 이어서 부를 수 있다
+    useFakeTimers: (config?: FakeTimers.FakeTimerInstallOpts) => {
+      installTestClock(true, config)
+      return runtime.vi
+    },
     useRealTimers: () => {
+      keepBetweenTests = false
       uninstallTestClock()
       installRunClock()
+      return runtime.vi
     },
     isFakeTimers: () => testClockFakesTimers,
     advanceTimersByTime: (ms: number) => {
       requireFakeTimers('advanceTimersByTime').tick(ms)
+      return runtime.vi
     },
     advanceTimersByTimeAsync: async (ms: number) => {
       await requireFakeTimers('advanceTimersByTimeAsync').tickAsync(ms)
+      return runtime.vi
     },
     advanceTimersToNextTimer: () => {
       requireFakeTimers('advanceTimersToNextTimer').next()
+      return runtime.vi
     },
     runAllTimers: () => {
       requireFakeTimers('runAllTimers').runAll()
+      return runtime.vi
     },
     runAllTimersAsync: async () => {
       await requireFakeTimers('runAllTimersAsync').runAllAsync()
+      return runtime.vi
     },
     runOnlyPendingTimers: () => {
       requireFakeTimers('runOnlyPendingTimers').runToLast()
+      return runtime.vi
     },
     getTimerCount: () => requireFakeTimers('getTimerCount').countTimers(),
     clearAllTimers: () => {
       requireFakeTimers('clearAllTimers').reset()
+      return runtime.vi
     },
     setSystemTime: (time: Date | number | string) => {
       const now = new Date(time).getTime()
       if (testClock) testClock.setSystemTime(now)
       // 가짜 타이머 없이 부르면 Date 만 고정한다 (Vitest 와 같음)
-      else installTestClock(false, now)
+      else installTestClock(false, { now })
+      return runtime.vi
     },
     getRealSystemTime: () => {
       const RealDate = (testClock ?? runClock) ? (timers as unknown as { Date: DateConstructor }).Date : Date
@@ -95,9 +115,9 @@ export function attachFakeTimers(runtime: TestRuntime, systemTime?: string): Tim
     }
   })
 
-  // 가짜 시계가 다음 테스트로 새지 않게 테스트마다 되돌린다
+  // 테스트 안에서 건 가짜 시계가 다음 테스트로 새지 않게 테스트마다 되돌린다
   runtime.addAfterEachCleanup(() => {
-    if (testClock) {
+    if (testClock && !keepBetweenTests) {
       uninstallTestClock()
       installRunClock()
     }

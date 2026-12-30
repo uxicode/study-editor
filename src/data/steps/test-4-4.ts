@@ -117,12 +117,12 @@ import { placeOrder } from './order-service'
       {
         type: 'regex',
         target: 'src/order-service.test.ts',
-        pattern: /rejects\.toMatchObject\(\s*\{\s*code\s*:\s*['"]P2002['"]/,
+        pattern: /\.\s*rejects\s*\.\s*\w+\([^;]*?['"]P2002['"]/,
         message: "중복 이메일은 rejects.toMatchObject({ code: 'P2002' }) 로 확인하세요."
       },
       { type: 'regex', target: 'src/order-service.test.ts', pattern: /placeOrder\s*\(/, message: 'placeOrder 를 호출해 주문을 테스트하세요.' },
-      { type: 'regex', target: 'src/order-service.test.ts', pattern: /stock\)\.toBe\(/, message: '실패 뒤 재고를 다시 읽어 expect(...stock).toBe(...) 로 확인하세요.' },
-      { type: 'regex', target: 'src/order-service.test.ts', pattern: /findUnique\s*\(|findFirst\s*\(/, message: '실패 뒤 상품을 DB 에서 다시 읽어 확인하세요.' },
+      { type: 'regex', target: 'src/order-service.test.ts', pattern: /\bstock\s*\)\s*\.\s*(?:toBe|toEqual|toStrictEqual)\(|\.\s*(?:toMatchObject|toEqual|toHaveProperty|objectContaining)\([^)]*\bstock\b/, message: '실패 뒤 재고를 다시 읽어 expect(...stock).toBe(...) 로 확인하세요.' },
+      { type: 'regex', target: 'src/order-service.test.ts', pattern: /\.\s*find(?:(?:Unique|First)(?:OrThrow)?|Many)\s*\(/, message: '실패 뒤 상품을 DB 에서 다시 읽어 확인하세요.' },
       { type: 'regex', target: 'src/order-service.test.ts', pattern: /재고가 부족/, message: "재고 부족은 '재고가 부족합니다' 에러인지 확인하세요." }
     ],
     dynamicChecks: []

@@ -193,8 +193,8 @@ jobs:
     ignoreComments: true,
     staticChecks: [
       { type: 'regex', target: '.github/workflows/test.yml', pattern: /^\s*services\s*:\s*\n\s+mysql\s*:/m, message: 'services 아래에 mysql 컨테이너를 추가하세요.' },
-      { type: 'regex', target: '.github/workflows/test.yml', pattern: /image\s*:\s*mysql:8/, message: 'mysql 컨테이너의 image 는 mysql:8.x 로 정하세요.' },
-      { type: 'regex', target: '.github/workflows/test.yml', pattern: /MYSQL_DATABASE\s*:\s*study_test/, message: 'MYSQL_DATABASE: study_test 로 테스트 DB 를 만들어 두세요.' },
+      { type: 'regex', target: '.github/workflows/test.yml', pattern: /image\s*:\s*["']?mysql:8/, message: 'mysql 컨테이너의 image 는 mysql:8.x 로 정하세요.' },
+      { type: 'regex', target: '.github/workflows/test.yml', pattern: /MYSQL_DATABASE\s*:\s*["']?study_test\b/, message: 'MYSQL_DATABASE: study_test 로 테스트 DB 를 만들어 두세요.' },
       { type: 'regex', target: '.github/workflows/test.yml', pattern: /--health-cmd/, message: 'MySQL 이 준비될 때까지 기다리도록 --health-cmd 를 넣으세요.' },
       {
         type: 'regex',
@@ -205,7 +205,7 @@ jobs:
       {
         type: 'regex',
         target: '.github/workflows/test.yml',
-        pattern: /run\s*:\s*npx prisma db push[\s\S]*run\s*:\s*npx vitest run/,
+        pattern: /run\s*:[\s\S]*npx prisma db push[\s\S]*npx vitest run/,
         message: 'npx prisma db push 로 테이블을 만든 뒤 npx vitest run 을 실행하세요.'
       }
     ],

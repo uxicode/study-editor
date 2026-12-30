@@ -86,10 +86,10 @@ import { createMemoryPostService } from './post-service'
   validator: {
     ignoreComments: true,
     staticChecks: [
-      { type: 'regex', target: 'src/app.test.ts', pattern: /headers\s*:\s*\{[^}]*authorization/, message: "headers: { authorization: 'Bearer ...' } 로 토큰을 보내세요." },
-      { type: 'regex', target: 'src/app.test.ts', pattern: /toBe\(\s*401\s*\)/, message: '로그인하지 않은 요청은 401 인지 확인하세요.' },
-      { type: 'regex', target: 'src/app.test.ts', pattern: /toBe\(\s*403\s*\)/, message: '남의 글 삭제는 403 인지 확인하세요.' },
-      { type: 'regex', target: 'src/app.test.ts', pattern: /toBe\(\s*204\s*\)/, message: '작성자 본인의 삭제는 204 인지 확인하세요.' }
+      { type: 'regex', target: 'src/app.test.ts', pattern: /\bauthorization\b['"]?\s*\]?\s*[:,}]/i, message: "headers: { authorization: 'Bearer ...' } 로 토큰을 보내세요." },
+      { type: 'regex', target: 'src/app.test.ts', pattern: /(?:toBe|toEqual|toStrictEqual)\(\s*401\s*\)/, message: '로그인하지 않은 요청은 401 인지 확인하세요.' },
+      { type: 'regex', target: 'src/app.test.ts', pattern: /(?:toBe|toEqual|toStrictEqual)\(\s*403\s*\)/, message: '남의 글 삭제는 403 인지 확인하세요.' },
+      { type: 'regex', target: 'src/app.test.ts', pattern: /(?:toBe|toEqual|toStrictEqual)\(\s*204\s*\)/, message: '작성자 본인의 삭제는 204 인지 확인하세요.' }
     ],
     dynamicChecks: []
   },

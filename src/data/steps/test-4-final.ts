@@ -130,12 +130,12 @@ import { buildApp } from './app'
       {
         type: 'regex',
         target: 'src/app.test.ts',
-        pattern: /prisma\.\w+\.(findMany|count|findUnique|findFirst)\(/,
+        pattern: /prisma\.\w+\.(findMany|count|findUnique|findFirst|findUniqueOrThrow|findFirstOrThrow)\(/,
         message: '요청 뒤에 prisma 로 DB 를 직접 읽어(findMany · count) 저장 상태를 확인하세요.'
       },
-      { type: 'regex', target: 'src/app.test.ts', pattern: /toBe\(\s*201\s*\)/, message: '성공은 201 인지 확인하세요.' },
-      { type: 'regex', target: 'src/app.test.ts', pattern: /toBe\(\s*404\s*\)/, message: '없는 사용자는 404 인지 확인하세요.' },
-      { type: 'regex', target: 'src/app.test.ts', pattern: /toBe\(\s*400\s*\)/, message: '잘못된 본문은 400 인지 확인하세요.' },
+      { type: 'regex', target: 'src/app.test.ts', pattern: /(?:toBe|toEqual|toStrictEqual)\(\s*201\s*\)/, message: '성공은 201 인지 확인하세요.' },
+      { type: 'regex', target: 'src/app.test.ts', pattern: /(?:toBe|toEqual|toStrictEqual)\(\s*404\s*\)/, message: '없는 사용자는 404 인지 확인하세요.' },
+      { type: 'regex', target: 'src/app.test.ts', pattern: /(?:toBe|toEqual|toStrictEqual)\(\s*400\s*\)/, message: '잘못된 본문은 400 인지 확인하세요.' },
       {
         type: 'regex',
         target: 'src/app.test.ts',

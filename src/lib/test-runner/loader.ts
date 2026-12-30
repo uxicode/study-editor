@@ -2,9 +2,10 @@
  * 학습자 TS 소스를 CommonJS 로 바꿔 실행하는 작은 모듈 로더.
  * - TS 문법 제거와 import → require 변환은 sucrase 가 한다.
  * - 'vitest' 와 modules 에 있는 파일만 불러올 수 있다.
- * - vi.mock(...) 호출은 Vitest 처럼 다른 import 보다 먼저 실행되도록 끌어올린다.
+ * - vi.mock(...) · vi.hoisted(...) 호출은 Vitest 처럼 다른 import 보다 먼저 실행되도록 끌어올린다.
  */
 import { transform } from 'sucrase'
+import { findClosing } from './scan'
 
 export interface LoaderOptions {
   /** 프로젝트 기준 경로 → TS 소스 */
@@ -46,26 +47,14 @@ export function compileModule(source: string, filePath: string): string {
   }
 }
 
-/** code[openIndex] 가 '(' 일 때 짝이 맞는 ')' 위치 (문자열 · 템플릿 안 괄호는 무시) */
-function matchParen(code: string, openIndex: number): number {
-  let depth = 0
-  let quote: string | null = null
-  for (let i = openIndex; i < code.length; i++) {
-    const ch = code[i]
-    if (quote) {
-      if (ch === '\\') i++
-      else if (ch === quote) quote = null
-      continue
-    }
-    if (ch === '"' || ch === "'" || ch === '`') quote = ch
-    else if (ch === '(') depth++
-    else if (ch === ')' && --depth === 0) return i
-  }
-  return -1
+/** 바로 앞이 `const { a } = ` 같은 선언이면 그 선언의 시작 위치 */
+function declarationStart(code: string, at: number): number {
+  const match = code.slice(0, at).match(/(?:^|[\n;])[ \t]*((?:const|let|var)\s+[^=;]+=\s*)$/)
+  return match ? at - match[1].length : at
 }
 
 /**
- * 변환된 코드에서 `<vitest 변수>.vi.mock(...)` 문장을 꺼내 vitest require 바로 뒤로 옮긴다.
+ * 변환된 코드에서 `<vitest 변수>.vi.mock(...)` 과 `vi.hoisted(...)` 문장을 꺼내 vitest require 바로 뒤로 옮긴다.
  * vitest require 도 맨 위로 올려, 다른 모듈보다 먼저 가짜 모듈이 등록되게 한다.
  */
 export function hoistViMock(code: string): string {
@@ -74,23 +63,25 @@ export function hoistViMock(code: string): string {
 
   const vitestVar = requireMatch[1]
   let rest = code.slice(0, requireMatch.index) + code.slice(requireMatch.index + requireMatch[0].length)
-  const marker = `${vitestVar}.vi.mock(`
-  const mocks: string[] = []
+  const marker = new RegExp(`\\b${vitestVar}\\.vi\\.(?:mock|hoisted)\\(`, 'g')
+  const hoisted: string[] = []
 
-  let at = rest.indexOf(marker)
-  while (at !== -1) {
-    const close = matchParen(rest, at + marker.length - 1)
+  let match = marker.exec(rest)
+  while (match) {
+    const close = findClosing(rest, marker.lastIndex - 1)
     if (close === -1) break
+    const start = declarationStart(rest, match.index)
     let end = close + 1
     if (rest[end] === ';') end++
-    mocks.push(rest.slice(at, end))
-    rest = rest.slice(0, at) + rest.slice(end)
-    at = rest.indexOf(marker)
+    hoisted.push(rest.slice(start, end))
+    rest = rest.slice(0, start) + rest.slice(end)
+    marker.lastIndex = start
+    match = marker.exec(rest)
   }
 
   // "use strict" 와 __esModule 표시는 맨 위에 그대로 둔다
   const prologue = rest.match(/^\s*(?:"use strict";)?/)?.[0] ?? ''
-  return `${prologue}${requireMatch[0]}\n${mocks.join('\n')}\n${rest.slice(prologue.length)}`
+  return `${prologue}${requireMatch[0]}\n${hoisted.join(';\n')};\n${rest.slice(prologue.length)}`
 }
 
 export function createModuleLoader(options: LoaderOptions): ModuleLoader {
@@ -105,6 +96,13 @@ export function createModuleLoader(options: LoaderOptions): ModuleLoader {
     for (const ext of EXTENSIONS) {
       if (mocks.has(base + ext) || (base + ext) in options.modules) return base + ext
     }
+    // Vitest 처럼 './math.js' 로 써도 math.ts 를 찾는다
+    if (/\.[mc]?jsx?$/.test(base)) {
+      const tsPath = base.replace(/js(x?)$/, 'ts$1')
+      for (const path of [tsPath, base.replace(/\.jsx?$/, '.tsx')]) {
+        if (mocks.has(path) || path in options.modules) return path
+      }
+    }
     // 가짜 모듈은 파일이 없어도 등록할 수 있게 확장자 없는 경로를 쓴다
     return base
   }
@@ -115,6 +113,10 @@ export function createModuleLoader(options: LoaderOptions): ModuleLoader {
     const factory = mocks.get(path)
     if (factory) {
       const mocked = factory()
+      if (mocked instanceof Promise) {
+        mocked.catch(() => undefined)
+        throw new Error('이 실습 환경에서는 vi.mock 에 async 함수를 넘길 수 없습니다. 가짜 모듈 객체를 바로 돌려주세요.')
+      }
       cache.set(path, mocked)
       return mocked
     }

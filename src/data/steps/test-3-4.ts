@@ -92,11 +92,11 @@ import { buildApp } from './app'
   validator: {
     ignoreComments: true,
     staticChecks: [
-      { type: 'regex', target: 'src/app.test.ts', pattern: /buildApp\s*\(\s*\{[^}]*\w+Service\s*[:,}]/, message: 'buildApp({ postService, ... }) 처럼 가짜 서비스를 넣으세요.' },
+      { type: 'regex', target: 'src/app.test.ts', pattern: /buildApp\s*\(\s*(?:\{[\s\S]*?(?:\b\w*[sS]ervice\s*[:,}]|\.\.\.)|[A-Za-z_$][\w.$]*\s*[,()])/, message: 'buildApp({ postService, ... }) 처럼 가짜 서비스를 넣으세요.' },
       { type: 'regex', target: 'src/app.test.ts', pattern: /vi\.fn\(/, message: '서비스 메서드를 vi.fn() 으로 만드세요.' },
       { type: 'regex', target: 'src/app.test.ts', pattern: /toHaveBeenCalledWith\(/, message: 'toHaveBeenCalledWith 로 서비스에 넘긴 인자를 확인하세요.' },
       { type: 'regex', target: 'src/app.test.ts', pattern: /mockRejectedValue(Once)?\(/, message: 'mockRejectedValue 로 서비스 실패를 만들어 보세요.' },
-      { type: 'regex', target: 'src/app.test.ts', pattern: /toBe\(\s*500\s*\)/, message: '서비스가 실패하면 500 인지 확인하세요.' }
+      { type: 'regex', target: 'src/app.test.ts', pattern: /(?:toBe|toEqual|toStrictEqual)\(\s*500\s*\)/, message: '서비스가 실패하면 500 인지 확인하세요.' }
     ],
     dynamicChecks: []
   },

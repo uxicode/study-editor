@@ -104,7 +104,7 @@ import { createMemoryPostService } from './post-service'
         message: "app.inject({ method: 'GET', url: ... }) 로 요청을 보내세요."
       },
       { type: 'regex', target: 'src/app.test.ts', pattern: /afterAll\s*\([\s\S]*?\.close\s*\(/, message: 'afterAll 에서 app.close() 로 앱을 닫으세요.' },
-      { type: 'regex', target: 'src/app.test.ts', pattern: /statusCode\)\.toBe\(\s*200\s*\)/, message: 'expect(res.statusCode).toBe(200) 으로 상태 코드를 확인하세요.' },
+      { type: 'regex', target: 'src/app.test.ts', pattern: /statusCode\)\.(?:toBe|toEqual|toStrictEqual)\(\s*200\s*\)/, message: 'expect(res.statusCode).toBe(200) 으로 상태 코드를 확인하세요.' },
       { type: 'regex', target: 'src/app.test.ts', pattern: /\.json\(\)/, message: 'res.json() 으로 응답 본문도 확인하세요.' }
     ],
     dynamicChecks: []
