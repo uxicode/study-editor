@@ -117,6 +117,41 @@
             </div>
           </div>
 
+          <div v-if="validationResult.testSuiteReport" class="function-test-results">
+            <h4>🧪 내 테스트 실행 결과 (올바른 코드 기준)</h4>
+            <div v-if="validationResult.testSuiteReport.baseline.loadError" class="function-test-item failed">
+              <span class="test-status">✗</span>
+              <div class="test-details">
+                <div class="test-error">{{ validationResult.testSuiteReport.baseline.loadError }}</div>
+              </div>
+            </div>
+            <div
+              v-for="(test, idx) in validationResult.testSuiteReport.baseline.tests"
+              :key="`t-${idx}`"
+              :class="['function-test-item', test.passed ? 'passed' : 'failed']"
+            >
+              <span class="test-status">{{ test.passed ? '✓' : '✗' }}</span>
+              <div class="test-details">
+                <div class="test-description">{{ test.name }}</div>
+                <div v-if="test.error" class="test-error">{{ test.error }}</div>
+              </div>
+            </div>
+
+            <template v-if="validationResult.testSuiteReport.mutants.length">
+              <h4 class="mutant-title">🐞 버그 잡기</h4>
+              <div
+                v-for="(mutant, idx) in validationResult.testSuiteReport.mutants"
+                :key="`m-${idx}`"
+                :class="['function-test-item', mutant.caught ? 'passed' : 'failed']"
+              >
+                <span class="test-status">{{ mutant.caught ? '✓' : '✗' }}</span>
+                <div class="test-details">
+                  <div class="test-description">{{ mutant.caught ? '잡음' : '놓침' }}: {{ mutant.description }}</div>
+                </div>
+              </div>
+            </template>
+          </div>
+
           <div v-if="validationResult.notices?.length" class="notice-list">
             <div v-for="(notice, idx) in validationResult.notices" :key="idx" class="notice-item">
               ℹ️ {{ notice }}
@@ -570,6 +605,10 @@ function formatCellValue(value: unknown): string {
   gap: 24px;
   padding: 24px;
   width: 100%;
+}
+
+.mutant-title {
+  margin-top: 16px;
 }
 
 .function-test-results {

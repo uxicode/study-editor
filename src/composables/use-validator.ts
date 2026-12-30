@@ -5,6 +5,7 @@ import { useCurriculum } from '@/composables/use-curriculum'
 import { runFunctionTests } from '@/utils/function-test-runner'
 import { SQL_STEP_SPECS } from '@/data/sql-checks'
 import { gradeSql } from '@/lib/sql-engine'
+import { gradeTestSuite, type TestSuiteReport } from '@/lib/test-runner'
 import type { StaticCheck } from '@/types/curriculum'
 import type { StepSqlSpec } from '@/types/sql-check'
 
@@ -94,6 +95,14 @@ export function useValidator() {
       }
     }
 
+    // 테스트 작성 스텝: 학습자 테스트를 정답 구현과 돌연변이에 실제로 돌려 검증
+    let testSuiteReport: TestSuiteReport | undefined
+    if (step.validator.testSuite) {
+      const grade = await gradeTestSuite(step.validator.testSuite, files)
+      testSuiteReport = grade.report
+      errors.push(...grade.errors.map(message => ({ type: 'dynamic' as const, message })))
+    }
+
     // 함수 테스트 (Mock Runtime 포함 — 실제 함수 호출로 검증)
     const functionTestResults = step.validator.functionTests?.length
       ? runFunctionTests(files, step.validator.functionTests)
@@ -162,6 +171,7 @@ export function useValidator() {
       errors,
       hints,
       notices: sqlResult?.available && sqlResult.notices.length > 0 ? sqlResult.notices : undefined,
+      testSuiteReport,
       nextStep: passed ? getNextStepId(step.id) : undefined,
       functionTestResults: functionTestResults.length > 0 ? functionTestResults : undefined
     }
