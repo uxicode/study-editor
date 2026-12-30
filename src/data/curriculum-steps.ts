@@ -1,4 +1,31 @@
 import type { CurriculumStep } from '@/types/curriculum'
+import { test_1_1 } from './steps/test-1-1'
+import { test_1_2 } from './steps/test-1-2'
+import { test_1_3 } from './steps/test-1-3'
+import { test_1_4 } from './steps/test-1-4'
+import { test_1_5 } from './steps/test-1-5'
+import { test_1_final } from './steps/test-1-final'
+import { test_2_1 } from './steps/test-2-1'
+import { test_2_2 } from './steps/test-2-2'
+import { test_2_3 } from './steps/test-2-3'
+import { test_2_4 } from './steps/test-2-4'
+import { test_2_5 } from './steps/test-2-5'
+import { test_2_6 } from './steps/test-2-6'
+import { test_2_final } from './steps/test-2-final'
+import { test_3_1 } from './steps/test-3-1'
+import { test_3_2 } from './steps/test-3-2'
+import { test_3_3 } from './steps/test-3-3'
+import { test_3_4 } from './steps/test-3-4'
+import { test_4_1 } from './steps/test-4-1'
+import { test_4_2 } from './steps/test-4-2'
+import { test_4_3 } from './steps/test-4-3'
+import { test_4_4 } from './steps/test-4-4'
+import { test_4_final } from './steps/test-4-final'
+import { test_5_1 } from './steps/test-5-1'
+import { test_5_2 } from './steps/test-5-2'
+import { test_5_3 } from './steps/test-5-3'
+import { test_5_4 } from './steps/test-5-4'
+import { test_5_final } from './steps/test-5-final'
 
 // Week 1 — MySQL DDL · 기본 쿼리
 import { week_2_1 } from './steps/week-2-1'
@@ -192,7 +219,7 @@ import { week_12_7 } from './steps/week-12-7'
 import { week_12_8 } from './steps/week-12-8'
 import { week_12_final } from './steps/week-12-final'
 
-export type CurriculumType = 'sql' | 'backend' | 'focus8' | 'regex' | 'algorithm' | 'nextjs' | 'interview'
+export type CurriculumType = 'sql' | 'backend' | 'focus8' | 'testing' | 'regex' | 'algorithm' | 'nextjs' | 'interview'
 
 export interface Curriculum {
   id: CurriculumType
@@ -411,6 +438,28 @@ CURRICULUMS.splice(
   0,
   buildRoute(FOCUS_8_WEEK_ROUTE, CURRICULUMS.filter((c) => !REBUNDLED_CURRICULUM_IDS.has(c.id)).flatMap((c) => c.steps))
 )
+
+// 테스트 코드 익히기: 8주 집중루트 바로 다음
+CURRICULUMS.splice(CURRICULUMS.findIndex((c) => c.id === 'focus8') + 1, 0, {
+  id: 'testing',
+  title: '테스트 코드 익히기',
+  icon: '🧪',
+  description: 'Vitest 로 단위 테스트 → 테스트 더블 · 비동기 → API 테스트 → DB 테스트 → 테스트 전략. 내가 쓴 테스트가 심어 둔 버그를 잡는지 실제로 실행해서 채점합니다.',
+  steps: [
+    // 1 · 기초: 단위 테스트
+    test_1_1, test_1_2, test_1_3, test_1_4, test_1_5, test_1_final,
+    // 2 · 중급: 테스트 더블과 비동기
+    test_2_1, test_2_2, test_2_3, test_2_4, test_2_5, test_2_6, test_2_final,
+    // 3 · API 테스트 (Fastify)
+    test_3_1, test_3_2, test_3_3, test_3_4,
+    // 4 · DB 테스트 (Prisma + 로컬 MySQL)
+    test_4_1, test_4_2, test_4_3, test_4_4, test_4_final,
+    // 5 · 고급: 테스트 전략
+    test_5_1, test_5_2, test_5_3, test_5_4, test_5_final
+  ],
+  levelCounts: { 1: 6, 2: 7, 3: 4, 4: 5, 5: 5 },
+  groupTitles: ['1 · 기초: 단위 테스트', '2 · 중급: 테스트 더블과 비동기', '3 · API 테스트 (Fastify)', '4 · DB 테스트 (Prisma + 로컬 MySQL)', '5 · 고급: 테스트 전략']
+})
 
 /** 전체 스텝 (중복 제거). 'sql' · 'focus8' 루트는 다른 코스의 스텝을 재사용하므로 id 기준으로 한 번만 넣는다 */
 export const CURRICULUM_STEPS: CurriculumStep[] = Array.from(

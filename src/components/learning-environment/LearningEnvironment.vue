@@ -38,9 +38,9 @@
     <div class="editor-section">
       <!-- 상단: Code Editor -->
       <div class="code-editor-panel panel">
-        <div v-if="isExecuting" class="execution-overlay">
+        <div v-if="isBusy" class="execution-overlay">
           <div class="spinner"></div>
-          <p>코드 실행 중...</p>
+          <p>{{ isExecuting ? '코드 실행 중...' : '채점 중...' }}</p>
         </div>
         <CodeEditor
           :files="editorFiles"
@@ -75,10 +75,10 @@
 
       <button
         class="btn-primary action-button"
-        :disabled="isExecuting"
+        :disabled="isBusy"
         @click="handleCheckAnswer"
       >
-        {{ isExecuting ? '실행 중...' : '✓ 정답 확인' }}
+        {{ isExecuting ? '실행 중...' : isBusy ? '채점 중...' : '✓ 정답 확인' }}
       </button>
 
       <button
@@ -212,6 +212,11 @@ const currentStepNumber = computed(() => {
 const completedSteps = computed(() => userProgress.value.completedSteps)
 const { executeCode, isExecuting } = useRuntime()
 const { validateStep } = useValidator()
+
+/** 진행 중인 정답 확인의 번호. 스텝을 옮기면 바뀌어, 늦게 끝난 이전 스텝의 결과를 버린다 */
+let checkId = 0
+const isChecking = ref(false)
+const isBusy = computed(() => isExecuting.value || isChecking.value)
 const { initializeDatabase, getSnapshot, reset: resetDatabase } = useDatabase()
 
 const editorFiles = ref<RuntimeFile[]>([])
@@ -252,29 +257,39 @@ async function handleCheckAnswer() {
   console.log('=== 정답 확인 시작 ===')
   
   // 사전 조건 검사
-  if (!validatePreConditions()) return
+  if (isBusy.value || !validatePreConditions()) return
+
+  const id = ++checkId
+  const isStale = () => id !== checkId
+  isChecking.value = true
   
   // 상태 초기화
   resetAnswerState()
   
   try {
     // 1. 코드 실행
-    const executionResult = await executeUserCode()
+    const result = await executeCode(editorFiles.value)
+    if (isStale()) return
+    executionResult.value = result
     
     // 2. 실행 실패 시 조기 반환
-    if (!executionResult.success) {
-      console.error('실행 실패:', executionResult.error)
+    if (!result.success) {
+      console.error('실행 실패:', result.error)
       return
     }
     
     // 3. 검증 실행
-    const validation = await runValidation(executionResult)
+    const validation = await validateStep(currentStep.value!, editorFiles.value, result)
+    if (isStale()) return
+    showValidation(validation, result)
     
     // 4. 검증 결과에 따른 처리
-    await handleValidationResult(validation, executionResult)
+    await handleValidationResult(validation, result)
     
   } catch (error) {
-    handleExecutionError(error)
+    if (!isStale()) handleExecutionError(error)
+  } finally {
+    if (!isStale()) isChecking.value = false
   }
 
   console.log('=== 정답 확인 완료 ===')
@@ -309,21 +324,9 @@ function resetAnswerState(): void {
 }
 
 /**
- * 사용자 코드 실행
+ * 검증 결과 표시
  */
-async function executeUserCode(): Promise<ExecutionResult> {
-  // console.log('코드 실행 시작...')
-  const result = await executeCode(editorFiles.value)
-  // console.log('실행 결과:', result)
-  executionResult.value = result
-  return result
-}
-
-/**
- * 검증 실행
- */
-async function runValidation(result: ExecutionResult): Promise<ValidationResult> {
-  const validation = await validateStep(currentStep.value!, editorFiles.value, result)
+function showValidation(validation: ValidationResult, result: ExecutionResult): void {
   console.log('검증 결과:', validation)
   validationResult.value = validation
 
@@ -343,8 +346,6 @@ async function runValidation(result: ExecutionResult): Promise<ValidationResult>
       logs: [...result.logs, '', '🧪 함수 테스트 결과:', ...testLogs]
     }
   }
-
-  return validation
 }
 
 /**
@@ -890,6 +891,16 @@ async function handleNextLevel() {
   
   console.log(`✅ ${nextLevel}주차의 첫 번째 스텝으로 이동 완료`)
 }
+
+// 스텝이 바뀌는 즉시 진행 중인 정답 확인을 무효로 한다 (flush: 'sync' — 채점 완료보다 늦지 않게)
+watch(
+  () => currentStep.value?.id,
+  () => {
+    checkId++
+    isChecking.value = false
+  },
+  { flush: 'sync' }
+)
 
 // 스키마 파일(schema.prisma / schema.sql) 변경 감지하여 데이터베이스 업데이트
 watch(

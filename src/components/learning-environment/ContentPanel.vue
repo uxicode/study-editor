@@ -73,9 +73,9 @@
 
       <!-- 로컬 MySQL 실습 (선택) -->
       <section v-if="step.content.localPractice" class="content-section local-practice-section">
-        <h3 class="section-title">🖥️ 로컬 MySQL로 직접 해보기 (선택)</h3>
-        <!-- 공통 준비 안내: 처음 실습이 나오는 스텝에서만 펼쳐 둔다 -->
-        <details :key="step.id" class="setup-guide" :open="step.id === FIRST_LOCAL_PRACTICE_STEP_ID">
+        <h3 class="section-title">{{ step.content.localPracticeKind === 'node' ? '🖥️ 내 컴퓨터에서 직접 해보기 (선택)' : '🖥️ 로컬 MySQL로 직접 해보기 (선택)' }}</h3>
+        <!-- 공통 준비 안내: 처음 실습이 나오는 스텝에서만 펼쳐 둔다 (MySQL 이 필요 없는 실습에는 붙이지 않는다) -->
+        <details v-if="step.content.localPracticeKind !== 'node'" :key="step.id" class="setup-guide" :open="step.id === FIRST_LOCAL_PRACTICE_STEP_ID">
           <summary>🧰 처음이라면: MySQL Workbench 로 실습 준비하기 (터미널 없이)</summary>
           <div class="section-content" v-html="localPracticeSetupHtml"></div>
         </details>

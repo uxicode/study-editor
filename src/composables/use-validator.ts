@@ -2,9 +2,11 @@ import type { CurriculumStep } from '@/types/curriculum'
 import type { RuntimeFile, ExecutionResult, ValidationResult, ValidationError } from '@/types/runtime'
 import { CURRICULUM_STEPS } from '@/data/curriculum-steps'
 import { useCurriculum } from '@/composables/use-curriculum'
+import { stripComments } from '@/utils/strip-comments'
 import { runFunctionTests } from '@/utils/function-test-runner'
 import { SQL_STEP_SPECS } from '@/data/sql-checks'
 import { gradeSql } from '@/lib/sql-engine'
+import { gradeTestSuite, type TestSuiteReport } from '@/lib/test-runner'
 import type { StaticCheck } from '@/types/curriculum'
 import type { StepSqlSpec } from '@/types/sql-check'
 
@@ -57,7 +59,9 @@ export function useValidator() {
         continue
       }
 
-      const content = targetFile.content
+      const content = step.validator.ignoreComments
+        ? stripComments(targetFile.content, targetFile.path)
+        : targetFile.content
 
       switch (check.type) {
         case 'includes':
@@ -92,6 +96,14 @@ export function useValidator() {
           console.log('⚠️ AST 검증은 아직 구현되지 않았습니다')
           break
       }
+    }
+
+    // 테스트 작성 스텝: 학습자 테스트를 정답 구현과 돌연변이에 실제로 돌려 검증
+    let testSuiteReport: TestSuiteReport | undefined
+    if (step.validator.testSuite) {
+      const grade = await gradeTestSuite(step.validator.testSuite, files)
+      testSuiteReport = grade.report
+      errors.push(...grade.errors.map(message => ({ type: 'dynamic' as const, message })))
     }
 
     // 함수 테스트 (Mock Runtime 포함 — 실제 함수 호출로 검증)
@@ -162,6 +174,7 @@ export function useValidator() {
       errors,
       hints,
       notices: sqlResult?.available && sqlResult.notices.length > 0 ? sqlResult.notices : undefined,
+      testSuiteReport,
       nextStep: passed ? getNextStepId(step.id) : undefined,
       functionTestResults: functionTestResults.length > 0 ? functionTestResults : undefined
     }

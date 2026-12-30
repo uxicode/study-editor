@@ -34,6 +34,8 @@ export interface ValidationResult {
   hints: string[]
   /** 정답 여부와 무관한 안내 (예: SQL 엔진이 MySQL 과 다르게 동작하는 부분) */
   notices?: string[]
+  /** 테스트 작성 스텝의 실행 결과 (정답 코드 기준 테스트 · 잡은/놓친 버그) */
+  testSuiteReport?: import('@/lib/test-runner').TestSuiteReport
   nextStep?: string
   functionTestResults?: FunctionTestResult[]
 }

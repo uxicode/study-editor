@@ -136,6 +136,7 @@
 </template>
 
 <script setup lang="ts">
+import { requiresLogin } from '@/utils/step-lock'
 import { ref, computed, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useCurriculum } from '@/composables/use-curriculum'
@@ -323,19 +324,8 @@ function isStepCompleted(stepId: string): boolean {
   return userProgress.value.completedSteps.includes(stepId)
 }
 
-function getActualWeekNum(stepId: string): number {
-  const parts = stepId.split('-')
-  if (parts.length >= 2) {
-    return Number(parts[1])
-  }
-  return 1
-}
-
 function isStepLocked(stepId: string): boolean {
-  const actualWeek = getActualWeekNum(stepId)
-  // 기존 약속에 따라 2, 3, 4, 8, 9주차 스텝은 로그인 필요
-  const requiresAuth = [2, 3, 4, 8, 9].includes(actualWeek)
-  return requiresAuth && !authStore.isAuthenticated
+  return requiresLogin(stepId) && !authStore.isAuthenticated
 }
 
 async function handleStepClick(step: CurriculumStep) {

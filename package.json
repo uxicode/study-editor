@@ -11,15 +11,21 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@sinonjs/fake-timers": "^13.0.5",
+    "@vitest/expect": "^2.1.9",
+    "@vitest/spy": "^2.1.9",
+    "chai": "^5.3.3",
     "dexie": "^4.4.4",
     "monaco-editor": "^0.45.0",
     "pinia": "^2.1.7",
     "sql.js": "^1.15.2",
+    "sucrase": "^3.35.1",
     "vue": "^3.4.21",
     "vue-router": "^4.4.5"
   },
   "devDependencies": {
     "@types/node": "^20.11.24",
+    "@types/sinonjs__fake-timers": "^15.0.1",
     "@types/sql.js": "^1.4.11",
     "@vitejs/plugin-vue": "^5.0.4",
     "autoprefixer": "^10.4.18",
